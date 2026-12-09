@@ -13,6 +13,36 @@ corl2025:
   type: pmlr
   url: https://proceedings.mlr.press/v305/
 
+corl2023:
+  venue: CoRL
+  year: 2023
+  type: pmlr
+  url: https://proceedings.mlr.press/v229/
+
+corl2022:
+  venue: CoRL
+  year: 2022
+  type: pmlr
+  url: https://proceedings.mlr.press/v205/
+
+corl2021:
+  venue: CoRL
+  year: 2021
+  type: pmlr
+  url: https://proceedings.mlr.press/v164/
+
+corl2020:
+  venue: CoRL
+  year: 2020
+  type: pmlr
+  url: https://proceedings.mlr.press/v155/
+
+corl2019:
+  venue: CoRL
+  year: 2019
+  type: pmlr
+  url: https://proceedings.mlr.press/v100/
+
 # ---- SIGGRAPH（期刊轨，发表在 ACM TOG）----
 # 论文列表来自 Crossref；ACM DL 与 DBLP 有反爬挑战，PDF 改从 arXiv 下载
 sig2025:
@@ -50,3 +80,80 @@ rss2025:
   type: rss
   url: https://www.roboticsproceedings.org/rss21/index.html
   pdf_source: arxiv   # RSS 2025 官方 PDF 是 Ghostscript 扫描版（无文字层），改用 arXiv 版
+
+rss2024:
+  venue: RSS
+  year: 2024
+  type: rss
+  url: https://www.roboticsproceedings.org/rss20/index.html
+
+rss2023:
+  venue: RSS
+  year: 2023
+  type: rss
+  url: https://www.roboticsproceedings.org/rss19/index.html
+
+rss2022:
+  venue: RSS
+  year: 2022
+  type: rss
+  url: https://www.roboticsproceedings.org/rss18/index.html
+
+rss2021:
+  venue: RSS
+  year: 2021
+  type: rss
+  url: https://www.roboticsproceedings.org/rss17/index.html
+
+# ---- ML / CV 顶会中的机器人论文 ----
+# 列表来自 Hugging Face 数据集 ai-conferences/<会议年份>：关键词粗筛 + 模型读摘要复核（screen: true）
+# PDF：CVPR / ICCV 用 CVF 官方版，ICLR / NeurIPS / ICML 用 arXiv 版（OpenReview 匿名访问有反爬验证，不绕过）
+
+iclr2026:
+  venue: ICLR
+  year: 2026
+  type: hf
+  url: hf:ai-conferences/ICLR2026
+  screen: true
+
+iclr2025:
+  venue: ICLR
+  year: 2025
+  type: hf
+  url: hf:ai-conferences/ICLR2025
+  screen: true
+
+neurips2025:
+  venue: NeurIPS
+  year: 2025
+  type: hf
+  url: hf:ai-conferences/NeurIPS2025
+  screen: true
+
+icml2025:
+  venue: ICML
+  year: 2025
+  type: hf
+  url: hf:ai-conferences/ICML2025
+  screen: true
+
+cvpr2026:
+  venue: CVPR
+  year: 2026
+  type: hf
+  url: hf:ai-conferences/CVPR2026
+  screen: true
+
+cvpr2025:
+  venue: CVPR
+  year: 2025
+  type: hf
+  url: hf:ai-conferences/CVPR2025
+  screen: true
+
+iccv2025:
+  venue: ICCV
+  year: 2025
+  type: hf
+  url: hf:ai-conferences/ICCV2025
+  screen: true

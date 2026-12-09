@@ -4,6 +4,9 @@
 """
 from __future__ import annotations
 
+import ast
+import json
+import re
 import time
 from urllib.parse import urljoin
 
@@ -11,7 +14,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from . import arxiv
-from .common import HTTP_HEADERS, load_venues, papers_path, write_jsonl
+from .common import HTTP_HEADERS, META, llm_base, load_venues, papers_path, read_jsonl, write_jsonl
 
 
 def _get(url: str) -> BeautifulSoup:
@@ -85,7 +88,81 @@ def parse_crossref(url: str) -> list[dict]:
     return out
 
 
-PARSERS = {"pmlr": parse_pmlr, "rss": parse_rss, "crossref": parse_crossref}
+# ---- 大型 ML / CV 会议：从 Hugging Face 上公开整理的论文数据集取列表（ai-conferences/<会议年份>）----
+# 带标题、作者、摘要和 arXiv 编号；不用访问 OpenReview（匿名访问会弹出反爬验证）。CVF 会议用官方 PDF，其余用 arXiv。
+HF_CACHE = META / "hf"
+ROBOT_KW = re.compile(r"\b(robot\w*|manipulat\w*|grasp\w*|embodied|humanoid|locomotion|dexterous|vision-language-action|"
+                      r"VLA|teleoperat\w*|legged|quadruped|sim-to-real|sim2real|bimanual|end-effector)\b", re.I)
+
+
+def parse_hf(url: str) -> list[dict]:
+    """url 形如 hf:ai-conferences/ICLR2026。先用关键词粗筛出机器人相关论文（之后再由模型复核，见 screen）。"""
+    import pyarrow.parquet as pq
+    repo = url.removeprefix("hf:")
+    f = HF_CACHE / (repo.replace("/", "__") + ".parquet")
+    if not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        r = requests.get(f"https://huggingface.co/datasets/{repo}/resolve/main/data/train-00000-of-00001.parquet",
+                         headers=HTTP_HEADERS, timeout=300)
+        r.raise_for_status()
+        f.write_bytes(r.content)
+    out = []
+    for p in pq.read_table(f).to_pylist():
+        title, abstract = p.get("title") or "", p.get("abstract") or ""
+        area = str(p.get("primary_area") or "")
+        if not (ROBOT_KW.search(title) or len(ROBOT_KW.findall(abstract)) >= 2 or "robot" in area.lower()):
+            continue
+        aid = p.get("arxiv_id") or ""
+        cvf_pdf = p.get("pdf_url") if str(p.get("pdf_url") or "").startswith("https://openaccess.thecvf.com") else ""
+        pdf = cvf_pdf or (f"https://arxiv.org/pdf/{aid}" if aid else "")
+        if not pdf:
+            continue
+        try:
+            authors = ast.literal_eval(p.get("authors") or "[]")
+        except (ValueError, SyntaxError):
+            authors = []
+        pid = re.sub(r"[^A-Za-z0-9_-]", "", str(p["paper_id"]))[:80]
+        out.append(dict(pid=pid, title=title, authors=list(authors), pdf_url=pdf, arxiv_id=aid, abstract=abstract,
+                        page_url=p.get("cvf_url") or p.get("paper_url") or (f"https://arxiv.org/abs/{aid}" if aid else "")))
+    return out
+
+
+SCREEN = META / "screen.jsonl"
+SCREEN_PROMPT = """Is this paper a ROBOTICS paper, i.e. its main subject is robots or embodied agents acting in the physical world
+(manipulation, grasping, locomotion, humanoids, robot navigation, robot learning, vision-language-action models, sim-to-real,
+teleoperation, robot hardware/control)? Answer false for papers that only mention robots as a possible application, and for
+pure computer vision, autonomous-driving perception, video generation, games or generic RL benchmarks without a robot.
+Return JSON {{"robotics": true/false}}.
+
+Title: {title}
+Abstract: {abstract}"""
+
+
+def screen(key: str, rows: list[dict]) -> list[dict]:
+    """用模型读标题 + 摘要复核是否是机器人论文；结果缓存在 data/meta/screen.jsonl，重跑不重复问。"""
+    cache = {(r["key"], r["pid"]): r["robotics"] for r in read_jsonl(SCREEN)}
+    url = llm_base()
+    keep = []
+    for r in rows:
+        k = (key, r["pid"])
+        if k not in cache:
+            if not url:
+                raise SystemExit("[collect] screen 需要模型服务（3090 隧道或本机 8080）")
+            body = {"messages": [{"role": "user", "content": SCREEN_PROMPT.format(title=r["title"], abstract=r["abstract"][:2500])}],
+                    "temperature": 0, "max_tokens": 20, "response_format": {"type": "json_object", "schema": {
+                        "type": "object", "properties": {"robotics": {"type": "boolean"}}, "required": ["robotics"]}}}
+            resp = requests.post(f"{url}/v1/chat/completions", json=body, timeout=300)
+            resp.raise_for_status()
+            cache[k] = bool(json.loads(resp.json()["choices"][0]["message"]["content"])["robotics"])
+            with open(SCREEN, "a") as fh:
+                fh.write(json.dumps({"key": key, "pid": r["pid"], "robotics": cache[k]}) + "\n")
+        if cache[k]:
+            keep.append(r)
+    print(f"[collect] {key}: model screen kept {len(keep)}/{len(rows)}")
+    return keep
+
+
+PARSERS = {"pmlr": parse_pmlr, "rss": parse_rss, "crossref": parse_crossref, "hf": parse_hf}
 
 
 def run(keys: list[str] | None = None) -> None:
@@ -94,6 +171,8 @@ def run(keys: list[str] | None = None) -> None:
         if keys and key not in keys:
             continue
         rows = PARSERS[cfg["type"]](cfg["url"])
+        if cfg.get("screen"):
+            rows = screen(key, rows)
         for r in rows:
             r.update(key=key, venue=cfg["venue"], year=cfg["year"])
         if cfg.get("pdf_source") == "arxiv":
