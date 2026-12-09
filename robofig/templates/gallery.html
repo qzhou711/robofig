@@ -27,6 +27,13 @@ main{column-width:340px;column-gap:16px;padding:16px 20px}
 .mrow{display:flex;gap:8px;align-items:flex-start}.mrow>div{flex:1;min-width:0}
 .vote{flex:none;padding:2px 8px;border-radius:14px;font-size:12px;color:#555;white-space:nowrap}
 .vote.on{background:#ffe8ec;border-color:#f3a3b3;color:#c2185b}.vote[hidden]{display:none}
+.acts{display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex:none}
+.fav{flex:none;padding:2px 8px;border-radius:14px;font-size:12px;color:#777;white-space:nowrap}
+.fav.on{background:#fff5d6;border-color:#f0cf6e;color:#9a6a00}
+#favbtn{white-space:nowrap}#favbtn.on{background:#fff5d6;border-color:#f0cf6e;color:#9a6a00}
+#bar{display:none;margin:12px 20px 0;padding:10px 14px;border:1px solid #f0dfa8;background:#fffaea;border-radius:10px;align-items:center;gap:10px;flex-wrap:wrap}
+#bar.on{display:flex}#bar .sp{flex:1}#bar button{padding:4px 10px}#bar .pri{background:#2f5bd3;border-color:#2f5bd3;color:#fff}
+@media (max-width:700px){#bar{margin:10px 10px 0}}
 #lb{position:fixed;inset:0;background:rgba(16,16,22,.66);-webkit-backdrop-filter:blur(28px) saturate(150%);backdrop-filter:blur(28px) saturate(150%);display:none;z-index:10;padding:24px;overflow:auto;cursor:zoom-out}
 #lb.on{display:block;animation:lbin .22s ease}@keyframes lbin{from{opacity:0}to{opacity:1}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#lb{background:#111}}
@@ -103,6 +110,7 @@ footer{padding:8px 10px 24px}
 <select id="venue"><option value="" data-i18n="all_venues"></option></select>
 <select id="topic"><option value="" data-i18n="all_topics"></option></select>
 <span class="links"><span class="count" id="count"></span>
+<button id="favbtn" title=""></button><input type="checkbox" id="fav" hidden>
 <a href="about.html" data-i18n="about"></a>__REPO_LINK__
 <button id="filt" data-i18n="filters"></button>
 <button id="lang" title="中文 / English"></button></span></div>
@@ -117,6 +125,7 @@ footer{padding:8px 10px 24px}
 <select id="sort"><option value="" data-i18n="sort_default"></option><option value="votes" class="vote-ui" data-i18n="sort_votes"></option></select>
 <button id="reset" data-i18n="reset"></button></div>
 </header>
+<div id="bar"></div>
 <main id="grid"></main>
 <footer><span data-i18n="footer"></span> <a href="about.html" data-i18n="about"></a></footer>
 <div id="lb"></div><div id="toast"></div>
@@ -125,13 +134,13 @@ const DATA = __DATA__, LABELS = __LABELS__;
 const I18N = {
  zh:{tagline:'机器人论文主图库',more:'了解更多 →',intro:'收录 <b>{n}</b> 张机器人与图形学顶会论文的 Figure 1（{v}），可按主题、版式、视觉元素筛选，看看好的主图是怎么画的。',empty:'没有符合条件的图',clear:'清除筛选',prev:'上一张',next:'下一张',search:'搜索标题 / 图注 / 作者 / 描述…',all_venues:'全部会议',all_topics:'全部主题',about:'关于',
   role:'图的作用',layout:'版式',elem:'视觉元素',bg:'底色',eff:'图中有效率数字',tagged:'只看已打标签',mine:'只看我投过的',
-  sort_default:'默认排序',sort_votes:'票数最多',reset:'重置',filters:'筛选',count:'张',eff_chip:'⚡ 效率数字',paper:'论文页',orig:'原图 PNG',
+  sort_default:'默认排序',sort_votes:'票数最多',reset:'重置',filters:'筛选',count:'张',fav_btn:'★ 收藏',fav_add:'收藏（只保存在你的浏览器里）',fav_mine:'我的收藏',fav_none:'还没有收藏。点卡片上的 ☆ 收藏喜欢的图，之后在这里集中查看、分享给合作者。',fav_share:'复制分享链接',fav_shared:'收藏夹链接已复制，发给合作者就能看到同样的图',board:'别人分享的收藏夹',board_save:'全部加入我的收藏',board_saved:'已加入你的收藏',board_exit:'查看全部图',fav_clear:'清空收藏',fav_clear_q:'确定清空全部收藏吗？',eff_chip:'⚡ 效率数字',paper:'论文页',orig:'原图 PNG',
   desc:'描述',takeaways:'设计要点',caption:'图注',copy:'复制链接',copied:'链接已复制',vote_title:'喜欢就投一票（再点取消）',
   vote_fail:'投票失败，请稍后再试',limited_fig:'同一网络下这张图的票数已达上限',limited_day:'今天投票次数已达上限',too_many:'操作太快了，请稍后再试',
   footer:'图片版权归原论文作者 / 出版方，均附原文链接，仅供学术研究参考。作者如需移除请见「关于」。本站会记录访问 IP 与投票用于统计。'},
  en:{tagline:'Robotics paper teaser figures',more:'Learn more →',intro:'<b>{n}</b> Figure 1 teasers from top robotics &amp; graphics venues ({v}). Filter by topic, layout and visual elements to see what makes a first figure great.',empty:'No figures match these filters',clear:'Clear filters',prev:'Previous',next:'Next',search:'Search title / caption / authors / description…',all_venues:'All venues',all_topics:'All topics',about:'About',
   role:'Figure role',layout:'Layout',elem:'Visual element',bg:'Background',eff:'Shows efficiency numbers',tagged:'Tagged only',mine:'My votes',
-  sort_default:'Default order',sort_votes:'Most voted',reset:'Reset',filters:'Filters',count:'figures',eff_chip:'⚡ Efficiency numbers',paper:'Paper',orig:'Original PNG',
+  sort_default:'Default order',sort_votes:'Most voted',reset:'Reset',filters:'Filters',count:'figures',fav_btn:'★ Saved',fav_add:'Save (stored only in your browser)',fav_mine:'My collection',fav_none:'Nothing saved yet. Click ☆ on any card to save figures you like, then view them here or share them with co-authors.',fav_share:'Copy share link',fav_shared:'Collection link copied. Anyone with it sees the same figures',board:'Shared collection',board_save:'Save all to my collection',board_saved:'Added to your collection',board_exit:'Show all figures',fav_clear:'Clear',fav_clear_q:'Clear your whole collection?',eff_chip:'⚡ Efficiency numbers',paper:'Paper',orig:'Original PNG',
   desc:'Description',takeaways:'Design takeaways',caption:'Caption',copy:'Copy link',copied:'Link copied',vote_title:'Vote for this figure (click again to undo)',
   vote_fail:'Vote failed, please try again later',limited_fig:'Vote limit reached for this figure on your network',limited_day:'Daily vote limit reached',too_many:'Too fast, please slow down',
   footer:'Figures © their original authors / publishers, each linked to its paper, shown for academic reference only. Authors may request removal (see About). This site logs visitor IPs and votes for statistics.'}};
@@ -139,10 +148,14 @@ let LANG = localStorage.getItem('lang') || ((navigator.language||'').toLowerCase
 const $=id=>document.getElementById(id), T=k=>I18N[LANG][k]||k, lab=k=>(LABELS[k]||{})[LANG]||k;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fid=d=>d.key+'/'+d.pid, BY_ID=Object.fromEntries(DATA.map((d,i)=>[fid(d),i]));
-const ctl=['q','venue','topic','role','layout','elem','bg','eff','tagged','mine','sort'];
+const ctl=['q','venue','topic','role','layout','elem','bg','eff','tagged','mine','fav','sort'];
 let VOTES=null;  // {counts:{fid:n}, mine:Set}；静态打开（无服务端）时为 null，隐藏投票功能
 const vc=d=>VOTES?(VOTES.counts[fid(d)]||0):0, mine=d=>VOTES&&VOTES.mine.has(fid(d));
-let OPEN=null;  // 当前放大的图 id
+let OPEN=null;
+let FAVS=new Set(JSON.parse(localStorage.getItem('favs')||'[]').filter(x=>x in BY_ID));
+let BOARD=null;  // 别人分享的收藏夹：id 数组
+const saveFavs=()=>localStorage.setItem('favs',JSON.stringify([...FAVS]));
+const favBtn=d=>`<button class="fav${FAVS.has(fid(d))?' on':''}" data-f="${esc(fid(d))}" title="${esc(T('fav_add'))}">${FAVS.has(fid(d))?'★':'☆'}</button>`;  // 当前放大的图 id
 
 // ---------- 语言 ----------
 function fill(sel, vals){
@@ -168,12 +181,14 @@ $('lang').onclick=()=>{LANG=LANG==='zh'?'en':'zh';localStorage.setItem('lang',LA
 function writeHash(){
   const p=new URLSearchParams();
   ctl.forEach(id=>{const el=$(id);const v=el.type==='checkbox'?(el.checked?'1':''):el.value;if(v)p.set(id,v)});
+  if(BOARD)p.set('board',BOARD.join(','));
   if(OPEN)p.set('fig',OPEN);
-  const h=p.toString(); history.replaceState(null,'',h?'#'+h:location.pathname+location.search);
+  const h=p.toString().replace(/%2F/gi,'/').replace(/%2C/gi,','); history.replaceState(null,'',h?'#'+h:location.pathname+location.search);
 }
 function readHash(){
   const p=new URLSearchParams(location.hash.slice(1));
   ctl.forEach(id=>{const el=$(id),v=p.get(id)||'';el.type==='checkbox'?el.checked=v==='1':el.value=v});
+  const b=p.get('board'); BOARD=b?b.split(',').filter(x=>x in BY_ID):null; if(BOARD&&!BOARD.length)BOARD=null;
   return p.get('fig');
 }
 
@@ -190,6 +205,8 @@ function match(d){
   if($('eff').checked && !d.shows_efficiency_number) return false;
   if($('tagged').checked && !d.figure_role) return false;
   if($('mine').checked && !mine(d)) return false;
+  if($('fav').checked && !FAVS.has(fid(d))) return false;
+  if(BOARD && !BOARD.includes(fid(d))) return false;
   return true;
 }
 function voteBtn(d){return `<button class="vote${mine(d)?' on':''}" data-f="${esc(fid(d))}" ${VOTES?'':'hidden'} title="${esc(T('vote_title'))}">♥ ${vc(d)}</button>`}
@@ -207,7 +224,12 @@ function render(){
   ctl.forEach(id=>{const el=$(id);if(el.tagName==='SELECT')el.classList.toggle('active',!!el.value)});
   if($('sort').value==='votes') rows.sort((a,b)=>vc(b)-vc(a));
   $('count').textContent=rows.length+' / '+DATA.length+' '+T('count');
-  $('grid').innerHTML=rows.length?rows.map(d=>`<div class="card" data-f="${esc(fid(d))}"><div class="imgbox"><img class="ld" loading="lazy" src="../data/${esc(d.thumb||d.image)}"${d.srcset?` srcset="${esc(d.srcset)}" sizes="(max-width:760px) 100vw, 480px"`:''} width="${d.width}" height="${d.height}" alt=""></div><div class="meta mrow"><div><div class="t">${esc(d.title)}</div><div class="v">${esc(d.venue)} ${d.year}</div><div class="chips">${chips(d)}</div></div>${voteBtn(d)}</div></div>`).join(''):`<div class="empty">${T('empty')}<br><button class="clear">${T('clear')}</button></div>`;
+  $('favbtn').textContent=T('fav_btn')+(FAVS.size?' '+FAVS.size:''); $('favbtn').classList.toggle('on',$('fav').checked);
+  const bar=$('bar');
+  if(BOARD){bar.innerHTML=`<b>📌 ${T('board')}</b><span>${BOARD.length} ${T('count')}</span><span class="sp"></span><button class="pri" data-a="bsave">${T('board_save')}</button><button data-a="bexit">${T('board_exit')}</button>`;bar.classList.add('on')}
+  else if($('fav').checked){bar.innerHTML=`<b>★ ${T('fav_mine')}</b><span>${FAVS.size} ${T('count')}</span>${FAVS.size?'':`<span style="color:var(--muted)">${T('fav_none')}</span>`}<span class="sp"></span>${FAVS.size?`<button class="pri" data-a="fshare">${T('fav_share')}</button><button data-a="fclear">${T('fav_clear')}</button>`:''}`;bar.classList.add('on')}
+  else bar.classList.remove('on');
+  $('grid').innerHTML=rows.length?rows.map(d=>`<div class="card" data-f="${esc(fid(d))}"><div class="imgbox"><img class="ld" loading="lazy" src="../data/${esc(d.thumb||d.image)}"${d.srcset?` srcset="${esc(d.srcset)}" sizes="(max-width:760px) 100vw, 480px"`:''} width="${d.width}" height="${d.height}" alt=""></div><div class="meta mrow"><div><div class="t">${esc(d.title)}</div><div class="v">${esc(d.venue)} ${d.year}</div><div class="chips">${chips(d)}</div></div><div class="acts">${favBtn(d)}${voteBtn(d)}</div></div></div>`).join(''):`<div class="empty">${T('empty')}<br><button class="clear">${T('clear')}</button></div>`;
   $('grid').querySelectorAll('img.ld').forEach(i=>{if(i.complete&&i.naturalWidth)i.classList.remove('ld')});
 }
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.remove('ld')},true);
@@ -218,7 +240,7 @@ function openFig(id){
   const d=DATA[BY_ID[id]]; if(!d) return; OPEN=id;
   const tags=[d.figure_role,d.secondary_role!=='none'?d.secondary_role:'',d.layout,d.background,...(d.visual_elements||[]),...(d.topics||[])].filter(Boolean);
   const pos=ROWS.indexOf(id);
-  $('lb').innerHTML=`<button class="x" aria-label="close">✕</button>${pos>=0?`<button class="nav prev" title="${T('prev')} (←)" ${pos>0?'':'disabled'}>‹</button><button class="nav next" title="${T('next')} (→)" ${pos<ROWS.length-1?'':'disabled'}>›</button>`:''}<img src="../data/${esc(d.big||d.image)}" alt=""><div class="cap"><b>${esc(d.title)}</b><br>${esc(d.authors.join(', '))}<br><i>${esc(d.venue)} ${d.year}</i> ${voteBtn(d)} <button class="copy">${T('copy')}</button> · <a href="${esc(d.page_url)}" target="_blank" rel="noopener">${T('paper')}</a>${d.pdf_url?` · <a href="${esc(d.pdf_url)}" target="_blank" rel="noopener">PDF</a>`:''} · <a href="../data/${esc(d.image)}" target="_blank">${T('orig')}</a>${pos>=0?`<span class="pos">${pos+1} / ${ROWS.length}</span>`:''}
+  $('lb').innerHTML=`<button class="x" aria-label="close">✕</button>${pos>=0?`<button class="nav prev" title="${T('prev')} (←)" ${pos>0?'':'disabled'}>‹</button><button class="nav next" title="${T('next')} (→)" ${pos<ROWS.length-1?'':'disabled'}>›</button>`:''}<img src="../data/${esc(d.big||d.image)}" alt=""><div class="cap"><b>${esc(d.title)}</b><br>${esc(d.authors.join(', '))}<br><i>${esc(d.venue)} ${d.year}</i> ${voteBtn(d)} ${favBtn(d)} <button class="copy">${T('copy')}</button> · <a href="${esc(d.page_url)}" target="_blank" rel="noopener">${T('paper')}</a>${d.pdf_url?` · <a href="${esc(d.pdf_url)}" target="_blank" rel="noopener">PDF</a>`:''} · <a href="../data/${esc(d.image)}" target="_blank">${T('orig')}</a>${pos>=0?`<span class="pos">${pos+1} / ${ROWS.length}</span>`:''}
   <div class="chips" style="margin:8px 0">${tags.map(t=>`<span class="chip">${esc(lab(t))}</span>`).join('')}${d.shows_efficiency_number?`<span class="chip eff">${T('eff_chip')}</span>`:''}</div>
   ${d.description?`<p><b>${T('desc')}:</b> ${esc(d.description)}</p>`:''}
   ${d.design_takeaways?`<b>${T('takeaways')}:</b><ul>${d.design_takeaways.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
@@ -229,8 +251,23 @@ function openFig(id){
 function step(k){const i=ROWS.indexOf(OPEN)+k;if(OPEN&&i>=0&&i<ROWS.length)openFig(ROWS[i])}
 function closeFig(){$('lb').classList.remove('on'); document.body.classList.remove('lbopen');OPEN=null;writeHash()}
 function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',1600)}
-$('grid').onclick=e=>{if(e.target.closest('.clear')){$('reset').click();return}if(e.target.closest('.vote'))return;const c=e.target.closest('.card');if(c)openFig(c.dataset.f)};
+function toggleFav(id){
+  FAVS.has(id)?FAVS.delete(id):FAVS.add(id); saveFavs();
+  document.querySelectorAll('.fav').forEach(x=>{if(x.dataset.f===id){const on=FAVS.has(id);x.classList.toggle('on',on);x.textContent=on?'★':'☆'}});
+  $('favbtn').textContent=T('fav_btn')+(FAVS.size?' '+FAVS.size:'');
+  if($('fav').checked&&!OPEN){render()}
+}
+$('favbtn').onclick=()=>{$('fav').checked=!$('fav').checked;BOARD=null;$('fav').dispatchEvent(new Event('change'))};
+$('bar').onclick=e=>{
+  const a=e.target.dataset.a; if(!a)return;
+  if(a==='fshare'){const u=location.origin+location.pathname+'#board='+[...FAVS].map(encodeURI).join(',');navigator.clipboard.writeText(u).then(()=>toast(T('fav_shared')))}
+  if(a==='fclear'&&confirm(T('fav_clear_q'))){FAVS.clear();saveFavs();render()}
+  if(a==='bsave'){BOARD.forEach(x=>FAVS.add(x));saveFavs();toast(T('board_saved'));render()}
+  if(a==='bexit'){BOARD=null;render();writeHash()}
+};
+$('grid').onclick=e=>{const fv=e.target.closest('.fav');if(fv){toggleFav(fv.dataset.f);return}if(e.target.closest('.clear')){$('reset').click();return}if(e.target.closest('.vote'))return;const c=e.target.closest('.card');if(c)openFig(c.dataset.f)};
 $('lb').onclick=e=>{
+  const fv=e.target.closest('.fav');if(fv){toggleFav(fv.dataset.f);return}
   if(e.target.closest('.nav')){step(e.target.closest('.prev')?-1:1);return}
   if(e.target.closest('.copy')){navigator.clipboard.writeText(location.href).then(()=>toast(T('copied')));return}
   if(e.target.tagName!=='A'&&!e.target.closest('.vote'))closeFig();
@@ -258,9 +295,10 @@ document.addEventListener('click',async e=>{
 const fkey=()=>ctl.map(id=>{const el=$(id);return el.type==='checkbox'?el.checked:el.value}).join('\u0001');
 let LASTK=null;  // 输入框失焦也会触发 change：条件没变就不重绘，免得点击中的按钮被替换掉
 ctl.forEach(id=>{const f=()=>{const k=fkey();if(k===LASTK)return;LASTK=k;render();writeHash()};$(id).oninput=f;$(id).onchange=f});
-$('reset').onclick=()=>{ctl.forEach(id=>{const el=$(id);el.type==='checkbox'?el.checked=false:el.value=''});LASTK=fkey();render();writeHash()};
+$('reset').onclick=()=>{BOARD=null;ctl.forEach(id=>{const el=$(id);el.type==='checkbox'?el.checked=false:el.value=''});LASTK=fkey();render();writeHash()};
 $('intro').querySelector('.x2').onclick=()=>{localStorage.setItem('intro_closed','1');$('intro').hidden=true};
 $('filt').onclick=()=>document.querySelector('header').classList.toggle('open');
+window.addEventListener('storage',e=>{if(e.key==='favs'){FAVS=new Set(JSON.parse(e.newValue||'[]'));render()}});
 applyLang();
 const startFig=readHash(); render(); if(startFig)openFig(startFig);
 window.addEventListener('hashchange',()=>{const f=readHash();render();f?openFig(f):closeFig()});
