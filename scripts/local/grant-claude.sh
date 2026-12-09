@@ -29,7 +29,7 @@ case "${1:-2}" in
     exit 0 ;;
   ''|*[!0-9]*) echo "用法：bash grant-claude.sh [小时数|revoke|status]"; exit 1 ;;
 esac
-H=$1
+H=${1:-2}
 if ! ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE '(^|[:.])22$'; then
   cat <<MSG
 本机没有运行 SSH 服务。安装并只监听本机（局域网和外网都连不到，只有隧道能进来）：
