@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html
 import json
+import shutil
 from collections import Counter
 from pathlib import Path
 
@@ -93,13 +94,44 @@ def _add_thumbs(row: dict) -> None:
 TEMPLATES = Path(__file__).parent / "templates"
 
 
+GH_ICON = ('<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 '
+           '3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94'
+           '-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-'
+           '3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53'
+           '-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07'
+           '-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
+FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient "
+           "id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232f7bf0'/%3E%3Cstop offset='.55' "
+           "stop-color='%23a24bdf'/%3E%3Cstop offset='1' stop-color='%23f2704a'/%3E%3C/linearGradient%3E%3C/defs%3E"
+           "%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M22 48V16h22v7H30v6h12v7H30v12z' "
+           "fill='white'/%3E%3C/svg%3E")
+OG_SRC = ROOT / "docs" / "images" / "social-preview.jpg"
+
+
+def _head(cfg: dict) -> str:
+    """favicon + 分享卡片（Open Graph / Twitter）。"""
+    e, url = html.escape, (cfg.get("url") or "").rstrip("/")
+    name = e(cfg.get("name") or "RoboFig")
+    desc = "Learn from the best Figure 1s in robotics · 机器人顶会论文主图库，可按主题、版式、视觉元素筛选"
+    out = [f'<link rel="icon" href="{FAVICON}">', '<meta name="theme-color" content="#f6f6f4">',
+           f'<meta name="description" content="{e(desc)}">', '<meta property="og:type" content="website">',
+           f'<meta property="og:title" content="{name} · Robotics Paper Figure Gallery">',
+           f'<meta property="og:description" content="{e(desc)}">', '<meta name="twitter:card" content="summary_large_image">']
+    if url:
+        out += [f'<meta property="og:url" content="{e(url)}/site/">',
+                f'<meta property="og:image" content="{e(url)}/site/og.jpg">',
+                '<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">']
+    return "\n".join(out)
+
+
 def _fill(tmpl: Path, cfg: dict, extra: dict) -> str:
     e = html.escape
     name, repo = e(cfg.get("name") or "RoboFig"), e(cfg.get("repo_url") or "")
     out = tmpl.read_text()
     for k, v in {**extra,
-                 "__REPO_LINK__": f'<a href="{repo}" target="_blank" rel="noopener">GitHub ★</a>' if repo else "",
-                 "__REPO_NAV__": f'<a href="{repo}" target="_blank" rel="noopener">GitHub ★</a>' if repo else "",
+                 "__REPO_LINK__": f'<a class="gh" href="{repo}" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">{GH_ICON}</a>' if repo else "",
+                 "__REPO_NAV__": f'<a class="gh" href="{repo}" target="_blank" rel="noopener">{GH_ICON} GitHub</a>' if repo else "",
+                 "__HEAD__": _head(cfg),
                  "__NAME__": name}.items():
         out = out.replace(k, v)
     return out
@@ -147,6 +179,8 @@ def run() -> None:
     cfg = yaml.safe_load((ROOT / "config" / "site.yaml").read_text()) or {}
     data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
     labels = json.dumps(LABELS, ensure_ascii=False)
+    if OG_SRC.exists():
+        shutil.copyfile(OG_SRC, SITE / "og.jpg")
     (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels}))
     (SITE / "about.html").write_text(_fill(TEMPLATES / "about.html", cfg, _about_parts(rows, cfg)))
     print(f"[gallery] {len(rows)} figures ({sum(1 for x in rows if x.get('figure_role'))} tagged) "
