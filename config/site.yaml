@@ -1,0 +1,5 @@
+# 浏览站的公开信息（gallery.py 生成网页时使用）
+name: RoboFig
+url: https://fig.leanrobo.com
+repo_url: "https://github.com/qzhou711/robofig"
+contact: ""         # 可选：公开联系方式（邮箱）；留空则只用 GitHub Issues

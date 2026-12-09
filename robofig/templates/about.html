@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>__NAME__ · About</title>
+<style>
+body{margin:0;font:15px/1.7 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;background:#f6f6f4;color:#1c1c1c}
+.wrap{max-width:760px;margin:0 auto;padding:24px 20px 48px}
+nav{display:flex;gap:14px;align-items:center;margin-bottom:12px}nav a{color:#2f5bd3;text-decoration:none}
+button{font:inherit;padding:3px 10px;border:1px solid #e3e3de;border-radius:6px;background:#fff;cursor:pointer;margin-left:auto}
+h1{font-size:24px;margin:8px 0}h2{font-size:17px;margin:28px 0 6px}
+table{border-collapse:collapse;background:#fff}td,th{border:1px solid #e3e3de;padding:3px 10px;text-align:left}
+code{background:#eef1f8;padding:0 4px;border-radius:4px}
+html[lang=zh] .en, html[lang=en] .zh{display:none}
+table{display:block;overflow-x:auto}
+@media (max-width:600px){.wrap{padding:16px 14px 40px}body{font-size:14px}}
+</style></head><body><div class="wrap">
+<nav><a href="./">← <span class="zh">返回图库</span><span class="en">Back to gallery</span></a>__REPO_NAV__<button id="lang"></button></nav>
+
+<div class="zh">
+<h1>关于 __NAME__</h1>
+<p>__NAME__ 收集机器人与图形学顶会论文的<b>主图（Figure 1 / teaser）</b>，按研究主题、图的作用、版式、视觉元素等分类，
+帮助研究者学习如何画出清晰、好看的论文主图，也可以作为 AI 生成主图的参考素材。</p>
+
+<h2>收录范围</h2>
+__STATS_ZH__
+<p>持续扩充中（计划加入 ICRA、IROS、ICLR、NeurIPS、CVPR 中的机器人论文）。</p>
+
+<h2>如何生成</h2>
+<ul>
+<li>从论文 PDF 中自动定位 “Figure 1” 图注并裁剪出主图，个别裁剪可能不准确；</li>
+<li>研究主题由标题与摘要的关键词规则判断；</li>
+<li>图的作用、版式、视觉元素、设计要点由本地视觉模型（Qwen3-VL-4B）自动标注，仅供参考。</li>
+</ul>
+
+<h2>版权与移除</h2>
+<p>所有图片版权归原论文作者 / 出版方所有，每张图都附有原论文链接。本站仅用于非商业的学术研究与参考，请勿转载或商用。</p>
+<p><b>如果您是论文作者，希望移除或更正您的图片</b>，请__CONTACT_ZH__，注明论文标题，我们会在 7 天内处理。</p>
+
+<h2>投票与统计</h2>
+<p>每张图右下角的 ♥ 可以投票（同一浏览器每张图一票，再点取消；同一网络有上限以防刷票）。
+为统计来访地区与投票，本站会记录访问者的 IP、大致地理位置、浏览器标识与投票记录，仅用于站内统计，不会提供给第三方。</p>
+
+__OSS_ZH__
+</div>
+
+<div class="en">
+<h1>About __NAME__</h1>
+<p>__NAME__ collects the <b>teaser figures (Figure 1)</b> of papers from top robotics and graphics venues, organized by research topic,
+figure role, layout and visual elements, to help researchers learn how to design clear and attractive paper figures.
+It can also serve as reference material for AI-assisted figure generation.</p>
+
+<h2>Coverage</h2>
+__STATS_EN__
+<p>Growing: robotics papers from ICRA, IROS, ICLR, NeurIPS and CVPR are planned.</p>
+
+<h2>How it is built</h2>
+<ul>
+<li>Figures are cropped automatically by locating the “Figure 1” caption in each PDF; a few crops may be imperfect.</li>
+<li>Research topics come from keyword rules on the title and abstract.</li>
+<li>Figure role, layout, visual elements and design takeaways are auto-labeled by a local vision-language model (Qwen3-VL-4B) and may contain mistakes.</li>
+</ul>
+
+<h2>Copyright &amp; removal</h2>
+<p>All figures are copyrighted by the original authors / publishers and each links to its paper.
+This site is for non-commercial academic reference only; please do not redistribute.</p>
+<p><b>If you are an author and want your figure removed or corrected</b>, please __CONTACT_EN__ with the paper title. We will handle it within 7 days.</p>
+
+<h2>Votes &amp; statistics</h2>
+<p>Use the ♥ button to vote (one vote per browser per figure, click again to undo; per-network caps prevent ballot stuffing).
+To count visitors by region and tally votes, this site logs visitor IP addresses, approximate location, browser user agent and votes.
+This data is used only for on-site statistics and is never shared with third parties.</p>
+
+__OSS_EN__
+</div>
+</div>
+<script>
+let LANG=localStorage.getItem('lang')||((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');
+const btn=document.getElementById('lang');
+function apply(){document.documentElement.lang=LANG;btn.textContent=LANG==='zh'?'EN':'中文'}
+btn.onclick=()=>{LANG=LANG==='zh'?'en':'zh';localStorage.setItem('lang',LANG);apply()};apply();
+</script></body></html>

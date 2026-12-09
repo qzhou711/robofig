@@ -1,0 +1,8 @@
+.venv/
+data/
+site/
+logs/
+__pycache__/
+*.pyc
+config/serve_auth.txt
+config/serve_tls/

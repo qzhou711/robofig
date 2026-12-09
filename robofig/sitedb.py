@@ -1,0 +1,121 @@
+"""浏览站的访客记录与投票。
+
+存储：data/meta/site.db（SQLite）
+  visits(ts, ip, country, region, city, path, ua)   每次打开浏览页记一条
+  votes(fig, voter, ip, ts)  主键 (fig, voter)：voter 是浏览器 Cookie 里的随机 id
+投票规则（防刷又不误伤共用 IP 的实验室 / 校园网）：
+  - 同一浏览器对同一张图最多一票，再点一次取消；
+  - 同一 IP 对同一张图最多 PER_IP_PER_FIG 票（清 Cookie 也刷不上去）；
+  - 同一 IP 每 24 小时最多 PER_IP_PER_DAY 票。
+IP 地理位置：data/geoip/dbip-city-lite.mmdb（DB-IP Lite，CC BY 4.0，本地查询，不把访客 IP 发给第三方）
+  更新：bash scripts/update_geoip.sh（每月一次即可）
+"""
+from __future__ import annotations
+
+import sqlite3
+import threading
+import time
+
+from .common import DATA, META
+
+DB_PATH = META / "site.db"
+GEO_PATH = DATA / "geoip" / "dbip-city-lite.mmdb"
+PER_IP_PER_FIG = 5
+PER_IP_PER_DAY = 300
+
+
+def _name(d: dict | None) -> str:
+    names = (d or {}).get("names", {})
+    return names.get("zh-CN") or names.get("en") or ""
+
+
+class SiteDB:
+    def __init__(self, path=DB_PATH):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(path, check_same_thread=False)
+        self.lock = threading.Lock()
+        self.conn.executescript("""
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS visits(ts REAL, ip TEXT, country TEXT, region TEXT, city TEXT,
+                                              path TEXT, ua TEXT);
+            CREATE INDEX IF NOT EXISTS visits_ts ON visits(ts);
+        """)
+        cols = [r[1] for r in self.conn.execute("PRAGMA table_info(votes)")]
+        if cols and "voter" not in cols:  # 旧版按 IP 计票：迁移，voter 记为 ip:<IP>
+            self.conn.executescript("""
+                ALTER TABLE votes RENAME TO votes_old;
+                CREATE TABLE votes(fig TEXT, voter TEXT, ip TEXT, ts REAL, PRIMARY KEY(fig, voter));
+                INSERT INTO votes SELECT fig, 'ip:' || ip, ip, ts FROM votes_old;
+                DROP TABLE votes_old;
+            """)
+        self.conn.executescript("""
+            CREATE TABLE IF NOT EXISTS votes(fig TEXT, voter TEXT, ip TEXT, ts REAL, PRIMARY KEY(fig, voter));
+            CREATE INDEX IF NOT EXISTS votes_ip ON votes(ip, ts);
+        """)
+        self.geo = None
+        if GEO_PATH.exists():
+            import maxminddb
+            self.geo = maxminddb.open_database(str(GEO_PATH))
+        self._geo_cache: dict[str, tuple[str, str, str]] = {}
+
+    def locate(self, ip: str) -> tuple[str, str, str]:
+        if ip not in self._geo_cache:
+            d = {}
+            if self.geo:
+                try:
+                    d = self.geo.get(ip) or {}
+                except ValueError:
+                    d = {}
+            subs = d.get("subdivisions") or [{}]
+            self._geo_cache[ip] = (_name(d.get("country")), _name(subs[0]), _name(d.get("city")))
+        return self._geo_cache[ip]
+
+    def visit(self, ip: str, path: str, ua: str) -> None:
+        loc = self.locate(ip)
+        with self.lock:
+            self.conn.execute("INSERT INTO visits VALUES (?,?,?,?,?,?,?)",
+                              (time.time(), ip, *loc, path[:200], ua[:300]))
+            self.conn.commit()
+
+    def counts(self) -> dict[str, int]:
+        with self.lock:
+            return dict(self.conn.execute("SELECT fig, COUNT(*) FROM votes GROUP BY fig"))
+
+    def mine(self, voter: str) -> list[str]:
+        with self.lock:
+            return [r[0] for r in self.conn.execute("SELECT fig FROM votes WHERE voter=?", (voter,))]
+
+    def toggle(self, fig: str, voter: str, ip: str) -> tuple[bool, int, str]:
+        """投票 / 取消投票，返回 (现在是否已投, 该图总票数, 被拒原因或空串)。"""
+        q = lambda sql, *a: self.conn.execute(sql, a).fetchone()[0]  # noqa: E731
+        err = ""
+        with self.lock:
+            voted = self.conn.execute("DELETE FROM votes WHERE fig=? AND voter=?", (fig, voter)).rowcount == 0
+            if voted:
+                if q("SELECT COUNT(*) FROM votes WHERE fig=? AND ip=?", fig, ip) >= PER_IP_PER_FIG:
+                    voted, err = False, "per_ip_fig"
+                elif q("SELECT COUNT(*) FROM votes WHERE ip=? AND ts>?", ip, time.time() - 86400) >= PER_IP_PER_DAY:
+                    voted, err = False, "per_ip_day"
+                else:
+                    self.conn.execute("INSERT INTO votes VALUES (?,?,?,?)", (fig, voter, ip, time.time()))
+            self.conn.commit()
+            n = q("SELECT COUNT(*) FROM votes WHERE fig=?", fig)
+        return voted, n, err
+
+    def stats(self) -> dict:
+        q = lambda sql, *a: self.conn.execute(sql, a).fetchall()  # noqa: E731
+        with self.lock:
+            return {
+                "views": q("SELECT COUNT(*) FROM visits")[0][0],
+                "ips": q("SELECT COUNT(DISTINCT ip) FROM visits")[0][0],
+                "voters": q("SELECT COUNT(DISTINCT voter) FROM votes")[0][0],
+                "votes": q("SELECT COUNT(*) FROM votes")[0][0],
+                "countries": q("SELECT country, COUNT(DISTINCT ip), COUNT(*) FROM visits "
+                               "GROUP BY country ORDER BY 2 DESC"),
+                "cities": q("SELECT country, region, city, COUNT(DISTINCT ip), COUNT(*) FROM visits "
+                            "GROUP BY country, region, city ORDER BY 4 DESC LIMIT 50"),
+                "ips_list": q("SELECT ip, country, region, city, COUNT(*), MIN(ts), MAX(ts), "
+                              "(SELECT COUNT(*) FROM votes v WHERE v.ip=visits.ip), MAX(ua) "
+                              "FROM visits GROUP BY ip ORDER BY MAX(ts) DESC LIMIT 200"),
+                "top": q("SELECT fig, COUNT(*) FROM votes GROUP BY fig ORDER BY 2 DESC LIMIT 50"),
+            }

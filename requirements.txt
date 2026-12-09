@@ -1,0 +1,10 @@
+beautifulsoup4==4.15.0
+ImageHash==4.3.2
+pillow==13.0.0
+pymupdf==2.2
+pymupdf4llm==2.2
+pymupdf_layout==2.2
+PyYAML==6.0.4
+requests==2.34.2
+tqdm==4.70.1
+maxminddb==3.3.0
