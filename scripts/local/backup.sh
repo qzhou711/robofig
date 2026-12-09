@@ -4,7 +4,7 @@
 # 默认不含 15GB 的 PDF（可重新下载）；要备份 PDF：WITH_PDFS=1 backup.sh
 set -euo pipefail
 SERVER=${SERVER:-ubuntu@129.80.0.35}
-DEST=${DEST:-$HOME/robofig-backup}
+DEST=${DEST:-$(xdg-user-dir DOCUMENTS 2>/dev/null || echo "$HOME/Documents")/robofig-backup}   # 默认放在「文档」目录下
 KEEP=${KEEP:-30}
 TODAY=$(date +%F)
 mkdir -p "$DEST"

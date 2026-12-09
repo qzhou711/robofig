@@ -25,7 +25,7 @@ systemctl --user start robofig-backup.service   # 立即备份一次
 
 ## 日常
 - 状态：`systemctl --user status robofig-llm robofig-tunnel`，日志：`journalctl --user -u robofig-tunnel -f`
-- 备份：每天 04:30 执行，保留 30 天，放在 `~/robofig-backup/`（`latest` 指向最新一份）。默认不含 PDF；要备份 PDF，运行 `WITH_PDFS=1 ~/robofig-local/backup.sh`。
+- 备份：每天 04:30 执行，保留 30 天，放在 `~/Documents/robofig-backup/`（系统的「文档」目录）（`latest` 指向最新一份）。默认不含 PDF；要备份 PDF，运行 `WITH_PDFS=1 ~/robofig-local/backup.sh`。
 - 显存不够（桌面程序占用较多）时：在 `~/.config/systemd/user/robofig-llm.service` 里把 `-c 16384 -np 2` 改成 `-c 8192 -np 1`，再执行 `systemctl --user daemon-reload && systemctl --user restart robofig-llm`。
 
 ## 服务器端会用到它的地方
