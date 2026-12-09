@@ -18,6 +18,23 @@ SITE = ROOT / "site"
 
 HTTP_HEADERS = {"User-Agent": "robofig-research-crawler/0.1"}
 
+# 视觉模型服务：18080 = 本地 3090 经 SSH 反向隧道转过来（见 scripts/local/），8080 = 本机 CPU 上的 llama-server
+GPU_LLM = "http://127.0.0.1:18080"
+CPU_LLM = "http://127.0.0.1:8080"
+
+
+def llm_base(gpu_only: bool = False) -> str | None:
+    """返回当前可用的模型服务地址：优先 3090，其次本机；都不在返回 None。"""
+    import urllib.request
+    for url in ([GPU_LLM] if gpu_only else [GPU_LLM, CPU_LLM]):
+        try:
+            with urllib.request.urlopen(url + "/health", timeout=3) as r:
+                if r.status == 200:
+                    return url
+        except Exception:  # noqa: BLE001
+            pass
+    return None
+
 
 def load_venues() -> dict:
     with open(CONFIG) as f:

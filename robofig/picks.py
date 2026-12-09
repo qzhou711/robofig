@@ -19,13 +19,12 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from .common import DATA
+from .common import DATA, llm_base
 
 PICKS = DATA / "picks"
 DRAFTS = PICKS / "drafts"
 XHS = PICKS / "xhs"
 N_PICK = 6          # 默认勾选几张
-LLM_URL = "http://127.0.0.1:8080/v1/chat/completions"
 CST = timezone(timedelta(hours=8))  # 按北京时间算"本周"
 
 
@@ -62,21 +61,28 @@ def _score(r: dict, votes: int) -> float:
     return s + random.random() * 1.5  # 让每周的候选有变化
 
 
-def _comment_llm(r: dict) -> dict | None:
-    """用本机 llama-server 写点评初稿；服务不在或失败时返回 None。"""
+def _comment_llm(r: dict, url: str) -> dict | None:
+    """用视觉模型看图写点评初稿；失败时返回 None。"""
     prompt = (
-        "You are a design critic for robotics research papers. Based on this paper's Figure 1, write a short, "
+        "You are a design critic for robotics research papers. Look at this paper's Figure 1 and write a short, "
         "specific comment on WHY this figure works well (layout, visual hierarchy, color, how it conveys the idea). "
         "2 sentences, concrete, no hype. Return JSON {\"en\": ..., \"zh\": ...} where zh is natural Chinese (not a "
         "literal translation, ~60 characters).\n\n"
         f"Title: {r['title']}\nDescription: {r.get('description', '')}\n"
         f"Design takeaways: {'; '.join(r.get('design_takeaways') or [])}"
     )
-    body = json.dumps({"messages": [{"role": "user", "content": prompt}], "temperature": 0.5,
+    content: list = [{"type": "text", "text": prompt}]
+    try:
+        from .tag import _encode
+        content.insert(0, {"type": "image_url",
+                           "image_url": {"url": "data:image/jpeg;base64," + _encode(DATA / r["image"])}})
+    except Exception:  # noqa: BLE001 —— 读图失败就只用文字
+        pass
+    body = json.dumps({"messages": [{"role": "user", "content": content}], "temperature": 0.5,
                        "max_tokens": 300, "response_format": {"type": "json_object"}}).encode()
     try:
-        req = urllib.request.Request(LLM_URL, body, {"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=180) as f:
+        req = urllib.request.Request(url + "/v1/chat/completions", body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=300) as f:
             j = json.loads(json.loads(f.read())["choices"][0]["message"]["content"])
         return {"zh": str(j.get("zh", "")).strip(), "en": str(j.get("en", "")).strip()}
     except Exception:  # noqa: BLE001 —— 任何失败都退回模板初稿
@@ -88,7 +94,9 @@ def _comment_fallback(r: dict) -> dict:
     return {"zh": "", "en": " ".join(tk[:2])}
 
 
-def propose(week: str | None = None, n: int = 10, use_llm: bool = False) -> Path:
+def propose(week: str | None = None, n: int = 10, use_llm: bool | None = None) -> Path:
+    """use_llm=None：3090 在线就自动用它写点评初稿（几秒一条），不在线则用模板；True：本机 CPU 也用。"""
+    url = llm_base(gpu_only=not use_llm) if use_llm is not False else None
     from .gallery import load_rows
     from .sitedb import SiteDB
     week = week or week_id()
@@ -115,7 +123,7 @@ def propose(week: str | None = None, n: int = 10, use_llm: bool = False) -> Path
             break
     cands = []
     for i, r in enumerate(chosen):
-        c = (_comment_llm(r) if use_llm else None) or _comment_fallback(r)
+        c = (_comment_llm(r, url) if url else None) or _comment_fallback(r)
         cands.append({"id": f"{r['key']}/{r['pid']}", "selected": i < N_PICK, **c})
     no = issue_no(week)
     draft = {"week": week, "title_zh": f"第 {no} 期", "title_en": f"Issue {no}",
@@ -334,7 +342,7 @@ def run(argv: list[str]) -> None:
     ap.add_argument("action", choices=["propose", "publish", "xhs"])
     ap.add_argument("--week", default=None)
     ap.add_argument("--n", type=int, default=10)
-    ap.add_argument("--llm", action="store_true", help="用本机 llama-server 写点评初稿")
+    ap.add_argument("--llm", action="store_true", default=None, help="3090 不在线时也用本机 CPU 模型写点评初稿（慢）")
     a = ap.parse_args(argv)
     week = a.week or week_id()
     if a.action == "propose":

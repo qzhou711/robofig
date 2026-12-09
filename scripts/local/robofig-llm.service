@@ -1,0 +1,10 @@
+[Unit]
+Description=RoboFig vision model (llama-server on local GPU)
+
+[Service]
+ExecStart=@BASE@/llama.cpp/build/bin/llama-server -m @BASE@/models/@MODEL@ --mmproj @BASE@/models/@MMPROJ@ --host 127.0.0.1 --port 18080 -ngl 99 -c 16384 -np 2 --no-webui
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

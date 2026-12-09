@@ -1,0 +1,8 @@
+[Unit]
+Description=RoboFig daily backup (pull from server)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=SERVER=@SERVER@
+ExecStart=@BASE@/backup.sh

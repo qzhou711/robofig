@@ -1,0 +1,11 @@
+[Unit]
+Description=RoboFig reverse SSH tunnel (server 127.0.0.1:18080 -> local 127.0.0.1:18080)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ssh -NT -i %h/.ssh/robofig_tunnel -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new -R 127.0.0.1:18080:127.0.0.1:18080 @SERVER@
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=default.target
