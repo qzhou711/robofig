@@ -31,3 +31,12 @@ systemctl --user start robofig-backup.service   # 立即备份一次
 ## 服务器端会用到它的地方
 - `scripts/run_tagging_gpu.sh`：用 3090 打标签；隧道断了会等它重连后续跑。
 - 每周精选「重新生成候选」：3090 在线时自动看图写中英文点评初稿，不在线时退回模板。
+
+## 服务器端登记方式（`~/.ssh/authorized_keys`，供以后重装参考）
+```
+restrict,port-forwarding,permitlisten="127.0.0.1:18080",permitopen="127.0.0.1:1",command="/bin/false" ssh-ed25519 <robofig_tunnel 公钥>
+restrict,command="/home/ubuntu/research/robofig/scripts/backup_serve.sh" ssh-ed25519 <robofig_backup 公钥>
+```
+- 隧道密钥：只能在服务器的 127.0.0.1:18080 开反向转发。`permitopen` 指向一个没有程序监听的端口，等于禁止正向转发（`-L`）。不能登录，也不能执行命令。
+- 备份密钥：只能运行 `backup_serve.sh`，先拍数据库快照，再交给 rrsync 只读访问 `data/`；`..` 越界和写入都会被拒绝。
+- 另需安装 rsync（服务器自带 rrsync），并在 `/etc/ssh/sshd_config.d/50-robofig-keepalive.conf` 写入 `ClientAliveInterval 30` 和 `ClientAliveCountMax 3`，让异常断开的隧道约 90 秒内释放端口。
