@@ -65,10 +65,12 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ```bash
 bash scripts/web.sh restart          # 启动 / 重启（stop、start 同理）；日志 logs/serve.log
-bash scripts/cert.sh renew           # 证书续期（crontab 每天自动跑，续期后自动重启网站）
+bash scripts/nginx_setup.sh          # 安装 / 更新 Nginx 配置（TLS、限流、拦截爬虫、防盗链）
+bash scripts/cert.sh renew           # 证书续期（crontab 每天自动跑，续期后 Nginx 重新加载证书）
 bash scripts/update_geoip.sh         # 更新 IP 地理位置库（DB-IP Lite，每月一次）
 ```
 
+- Nginx 在前面做 TLS、按 IP 限流（页面每分钟 60 次；原图 / 大图另有每日上限）、拦截爬虫和 AI 抓取、防盗链；serve.py 只监听本机。
 - 只开放 `site/`、`data/figures/`、`data/thumbs/`，PDF 和代码不对外；页面 gzip 压缩，图片浏览器缓存 7 天。
 - 投票：同一浏览器每张图一票，再点取消；同一 IP 每张图最多 5 票、每天最多 300 票（兼顾共用 IP 的实验室与防刷）。
 - 访客与投票统计：`/admin/`（需密码，见 `config/serve_auth.txt`，不进 git）；数据在 `data/meta/site.db`。

@@ -1,7 +1,8 @@
 # Deploying the site
 
 This is how the live site (https://fig.leanrobo.com) runs on a single small VM (2-core ARM, Ubuntu).
-Adjust the domain in `scripts/web.sh` (or set `ROBOFIG_DOMAIN`).
+Nginx terminates TLS on 443 and proxies to `scripts/serve.py`, which listens on 127.0.0.1:8000 only.
+Adjust the domain in `config/nginx/robofig.conf`.
 
 ## 1. Build the content
 
@@ -24,30 +25,29 @@ sudo apt install certbot python3-certbot-dns-cloudflare
 bash scripts/cert.sh issue fig.example.com
 ```
 
-Certificates live in `~/.local/share/letsencrypt/`. `scripts/cert.sh renew` renews when due and restarts the site.
+Certificates live in `~/.local/share/letsencrypt/`. `scripts/cert.sh renew` renews when due and reloads Nginx.
 
-Without `--domain`, `scripts/serve.py` falls back to a self-signed certificate.
-
-## 3. Run the server
+## 3. Run the server (Nginx in front)
 
 ```bash
-bash scripts/web.sh start|stop|restart     # logs: logs/serve.log
+bash scripts/nginx_setup.sh                 # install nginx + acl, copy config/nginx/*.conf, test, reload
+bash scripts/web.sh start|stop|restart      # serve.py --public --proxy on 127.0.0.1:8000; logs: logs/serve.log
 ```
 
-- Serves only `site/`, `data/figures/` and `data/thumbs/` (PDFs and code are never exposed).
-- Pages are gzip-compressed; images are cached by browsers for 7 days.
-- `--public` (used by `web.sh`): browsing and voting need no password. `/admin/` always requires the password
-  in `config/serve_auth.txt` (generated on first run, not in git).
+Only TCP 22 and 443 are open (iptables, saved with `netfilter-persistent save`; on Oracle Cloud also add an
+ingress rule for TCP 443 in the subnet's security list). Nginx (`config/nginx/robofig.conf`) does:
 
-Listen on 443 without root by redirecting it to 8000:
+- TLS (HTTP/2) with the Let's Encrypt certificate; slow-client timeouts against slowloris; 30 connections per IP.
+- Rate limits per IP: pages 60/min, grid thumbnails 20/s (served straight from disk), large images and
+  original PNGs 2/s (proxied; `serve.py` also caps them at 600 and 60 per IP per day), API 5/s. Over-limit → 429.
+- Blocks requests with no User-Agent, common scraping libraries/headless browsers and AI/SEO crawlers (403);
+  link-preview bots are allowed so share cards still work.
+- Hotlink protection for images (other sites cannot embed them); `X-Robots-Tag: noindex`; `robots.txt` disallows all.
 
-```bash
-sudo iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-ports 8000
-sudo iptables -I INPUT 5 -p tcp -m state --state NEW -m tcp --dport 443 -j ACCEPT
-sudo netfilter-persistent save
-```
-
-On Oracle Cloud also add an ingress rule for TCP 443 in the subnet's security list.
+`serve.py` serves only `site/`, `data/figures/` and `data/thumbs/` (PDFs and code are never exposed), gzips pages,
+and in `--proxy` mode takes the visitor IP from `X-Real-IP` set by Nginx. `/admin/` always requires the password
+in `config/serve_auth.txt` (generated on first run, not in git). Without `--proxy`, `serve.py` can still serve
+HTTPS on its own (`--domain`, or a self-signed certificate).
 
 ## 4. Votes and visitor statistics
 

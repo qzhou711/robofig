@@ -55,6 +55,8 @@ MAX_FAILS = 10  # 同一 IP 10 分钟内密码错误次数上限
 MAX_VOTES_PER_MIN = 30  # 同一 IP 每分钟投票 / 取消次数上限
 VOTER_COOKIE = "rf_vid"  # 浏览器投票 id（随机，HttpOnly）
 VOTER_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+DAILY_CAP = {"orig": 60, "big": 600}  # 每个 IP 每天：原图 PNG / 1600 宽大图的下载上限（防整站批量下载）
+DAILY_USE: dict[tuple, int] = defaultdict(int)  # (日期, IP, 类别) -> 次数
 IMG_MAX_AGE = 7 * 86400  # 图片浏览器缓存 7 天（文件名不变内容很少变）
 GZIP_CACHE: dict[str, tuple[float, bytes]] = {}  # 页面路径 -> (mtime, gzip 后内容)
 FAILS: dict[str, list[float]] = defaultdict(list)
@@ -105,9 +107,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(ROOT), **kw)
 
     # ---------- 通用 ----------
+    proxied = False  # --proxy：在 Nginx 后面，只监听本机，真实 IP 从 X-Real-IP 取
+
     @property
     def ip(self) -> str:
-        return self.client_address[0]
+        peer = self.client_address[0]
+        if self.proxied and peer == "127.0.0.1":
+            return self.headers.get("X-Real-IP", peer).strip()[:64]
+        return peer
+
+    def _over_daily_cap(self, path: str) -> bool:
+        """原图 / 大图按 IP 计每日次数，超过上限返回 True（并已发 429）。"""
+        kind = "orig" if path.startswith("/data/figures/") else "big" if path.endswith("_1600.webp") else None
+        if not kind:
+            return False
+        day = time.strftime("%Y-%m-%d")
+        if DAILY_USE and next(iter(DAILY_USE))[0] != day:  # 跨天：清空昨天的计数
+            DAILY_USE.clear()
+        key = (day, self.ip, kind)
+        if DAILY_USE[key] >= DAILY_CAP[kind]:
+            self._send(429, "今天的大图 / 原图查看次数已达上限，明天再来。\nDaily image limit reached.".encode(),
+                       "text/plain; charset=utf-8", {"Retry-After": "3600"})
+            return True
+        DAILY_USE[key] += 1
+        return False
 
     def end_headers(self):  # 不让搜索引擎收录、不让别的网站嵌入；图片可缓存
         self.send_header("X-Robots-Tag", "noindex, nofollow, noimageindex")
@@ -199,6 +222,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return False
         if not (path + "/").startswith(ALLOWED) or "/." in path:
             self.send_error(404)
+            return False
+        if self._over_daily_cap(path):
             return False
         if raw in PAGE_PATHS:
             self.db.visit(self.ip, raw, self.headers.get("User-Agent", ""))
@@ -429,10 +454,17 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--public", action="store_true", help="浏览与投票不要密码（/admin/ 仍要）")
     ap.add_argument("--domain", help="使用该域名的 Let's Encrypt 证书（否则用自签名证书）")
+    ap.add_argument("--proxy", action="store_true", help="在 Nginx 后面：明文 HTTP、只听 127.0.0.1，TLS 由 Nginx 做")
     a = ap.parse_args()
+    Handler.proxied = a.proxy
     Handler.public = a.public
     Handler.expected = b"Basic " + base64.b64encode(load_auth().encode())
     Handler.db = SiteDB()
+    if a.proxy:
+        srv = Server(("127.0.0.1", a.port), Handler)
+        print(f"[serve] http://127.0.0.1:{a.port}/site/ behind nginx ({'public' if a.public else 'auth'})", flush=True)
+        srv.serve_forever()
+        return
     if a.domain:
         crt, key = LE_LIVE / a.domain / "fullchain.pem", LE_LIVE / a.domain / "privkey.pem"
     else:
