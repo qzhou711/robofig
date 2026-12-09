@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>RoboFig · 每周精选审核</title>
+<style>
+body{margin:0;font:14px/1.55 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;background:#f6f6f4;color:#1c1c1c}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 16px 120px}
+h1{font-size:22px;margin:0 0 4px}.muted{color:#777}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+a{color:#2f5bd3}button{font:inherit;padding:7px 14px;border:1px solid #d9d7d0;border-radius:8px;background:#fff;cursor:pointer}
+button.pri{background:#2f5bd3;border-color:#2f5bd3;color:#fff}button:disabled{opacity:.5}
+input[type=text],textarea{font:inherit;width:100%;box-sizing:border-box;border:1px solid #dcdad3;border-radius:8px;padding:7px 9px;background:#fff}
+textarea{min-height:76px;resize:vertical}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.cand{display:grid;grid-template-columns:28px 260px 1fr;gap:14px;background:#fff;border:1px solid #e3e3de;border-radius:12px;padding:12px;margin:10px 0}
+.cand.on{border-color:#9db3ec;box-shadow:0 0 0 2px #e4ecff}
+.cand img{width:260px;max-height:190px;object-fit:contain;background:#fafafa;border-radius:6px}
+.cand input[type=checkbox]{width:20px;height:20px;margin-top:4px;accent-color:#2f5bd3}
+.t{font-weight:650}.chip{background:#eaf0ff;color:#1f45ad;border-radius:10px;padding:0 8px;font-size:12px}
+.lbl{font-size:12px;color:#777;margin:6px 0 2px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid #e3e3de;padding:10px 16px;backdrop-filter:blur(6px)}
+.bar .wrap{padding:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.xhs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+.xhs a img{width:100%;border-radius:8px;border:1px solid #ddd}
+.ok{background:#e8f7ee;border:1px solid #b5e2c6;border-radius:10px;padding:10px 14px;margin:12px 0}
+@media (max-width:700px){.cand{grid-template-columns:28px 1fr}.cand .pic{grid-column:2}.cand .ed{grid-column:1/3}.cand img{width:100%}.meta{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="row"><h1>每周精选审核</h1><span class="muted" id="wk"></span><span style="flex:1"></span><a href="/admin/">← 访客统计</a><a href="/site/picks.html" target="_blank">查看精选页 ↗</a></div>
+<p class="muted">勾选要发布的图（建议 5–6 张），修改点评后点「发布」。发布后网站精选页立即更新，并生成小红书配图。</p>
+<div id="pub"></div>
+<div id="main"></div>
+</div>
+<div class="bar"><div class="wrap">
+<span id="cnt" class="muted"></span><span style="flex:1"></span>
+<button id="regen">重新生成候选</button><button id="save">保存草稿</button><button id="publish" class="pri">发布</button>
+</div></div>
+<script>
+const S=__STATE__;
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('wk').textContent=`${S.week}（${S.range}）`;
+function showPub(){
+  if(!S.xhs.length){$('pub').innerHTML='';return}
+  $('pub').innerHTML=`<div class="ok">✅ 本期已发布（${esc(S.published_at)}）。小红书配图：<a href="/admin/picks/xhs/${S.week}.zip">下载全部（zip）</a>，也可以点单张查看、长按保存。</div>
+  <div class="xhs">${S.xhs.map(f=>`<a href="/admin/picks/xhs/${S.week}/${f}" target="_blank"><img src="/admin/picks/xhs/${S.week}/${f}?v=${Date.now()}"></a>`).join('')}</div>`;
+}
+function render(){
+  const d=S.draft;
+  if(!d){$('main').innerHTML='<p>本周还没有候选。点下方「重新生成候选」开始。</p>';$('cnt').textContent='';return}
+  $('main').innerHTML=`<div class="meta">
+    <div><div class="lbl">本期标题（中文）</div><input type="text" id="title_zh" value="${esc(d.title_zh)}"></div>
+    <div><div class="lbl">本期标题（英文）</div><input type="text" id="title_en" value="${esc(d.title_en)}"></div>
+    <div><div class="lbl">导语（中文，可空）</div><textarea id="intro_zh">${esc(d.intro_zh)}</textarea></div>
+    <div><div class="lbl">导语（英文，可空）</div><textarea id="intro_en">${esc(d.intro_en)}</textarea></div></div>`+
+  d.candidates.map((c,i)=>{const f=S.figs[c.id]||{};return `<div class="cand${c.selected?' on':''}" data-i="${i}">
+    <input type="checkbox" ${c.selected?'checked':''}>
+    <div class="pic"><a href="/site/#fig=${esc(c.id)}" target="_blank"><img src="/data/${esc(f.thumb)}" loading="lazy"></a></div>
+    <div class="ed"><span class="chip">${esc(f.venue)}</span> <span class="t">${esc(f.title)}</span>
+      <div class="lbl">点评（中文，用于网站和小红书）</div><textarea class="zh">${esc(c.zh)}</textarea>
+      <div class="lbl">点评（英文，用于网站英文版）</div><textarea class="en">${esc(c.en)}</textarea></div></div>`}).join('');
+  count();
+}
+function collect(){
+  const d=S.draft; if(!d)return null;
+  ['title_zh','title_en','intro_zh','intro_en'].forEach(k=>d[k]=$(k).value.trim());
+  document.querySelectorAll('.cand').forEach(el=>{const c=d.candidates[+el.dataset.i];
+    c.selected=el.querySelector('input').checked;c.zh=el.querySelector('.zh').value.trim();c.en=el.querySelector('.en').value.trim()});
+  return d;
+}
+function count(){const n=document.querySelectorAll('.cand input:checked').length;$('cnt').textContent=`已选 ${n} 张`}
+document.addEventListener('change',e=>{if(e.target.matches('.cand input[type=checkbox]')){e.target.closest('.cand').classList.toggle('on',e.target.checked);count()}});
+async function call(action){
+  const btns=document.querySelectorAll('.bar button');btns.forEach(b=>b.disabled=true);
+  try{
+    const r=await fetch('/admin/picks/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,week:S.week,draft:collect()})});
+    const j=await r.json(); if(!r.ok)throw new Error(j.error||r.status);
+    Object.assign(S,j.state); render(); showPub();
+    alert({save:'已保存草稿',publish:'已发布！网站精选页已更新，小红书配图已生成（见页面顶部）',propose:'已生成新的候选'}[action]);
+    if(action==='publish')scrollTo(0,0);
+  }catch(err){alert('失败：'+err.message)}finally{btns.forEach(b=>b.disabled=false)}
+}
+$('save').onclick=()=>call('save');
+$('publish').onclick=()=>{const n=document.querySelectorAll('.cand input:checked').length;
+  if(!n)return alert('请至少勾选一张');
+  if(confirm(`发布本期（${n} 张）到网站精选页，并生成小红书配图？`))call('publish')};
+$('regen').onclick=()=>{if(confirm('重新生成会覆盖当前草稿（包括你改过的点评），确定吗？'))call('propose')};
+render();showPub();
+</script></body></html>

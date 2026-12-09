@@ -159,7 +159,44 @@ def _about_parts(rows: list[dict], cfg: dict) -> dict:
             "__CONTACT_ZH__": zh, "__CONTACT_EN__": en, "__OSS_ZH__": oss_zh, "__OSS_EN__": oss_en}
 
 
-def run() -> None:
+def _picks_latest() -> str:
+    from .picks import published
+    p = published()
+    return p[0]["week"] if p else ""
+
+
+def _picks_parts(rows: list[dict]) -> tuple[str, str]:
+    """精选页：各期从新到旧。"""
+    from .picks import plain_title, published, week_range
+    e, by = html.escape, {f"{r['key']}/{r['pid']}": r for r in rows}
+    out = []
+    for iss in published():
+        mon, sun = week_range(iss["week"])
+        cards = []
+        for p in iss["picks"]:
+            r = by.get(p["id"])
+            if not r:
+                continue
+            img = f"../data/{e(r.get('thumb') or r['image'])}"
+            cards.append(
+                f'<a class="pick" href="./#fig={e(p["id"])}"><div class="im"><img loading="lazy" src="{img}" alt=""></div>'
+                f'<div class="tx"><span class="chip">{e(r["venue"])} {r["year"]}</span>'
+                f'<div class="t">{e(plain_title(r["title"]))}</div>'
+                f'<div class="c"><span class="zh">{e(p.get("zh") or p.get("en", ""))}</span>'
+                f'<span class="en">{e(p.get("en") or p.get("zh", ""))}</span></div></div></a>')
+        intro = "".join(f'<p class="intro {lang}">{e(iss.get("intro_" + lang, ""))}</p>'
+                        for lang in ("zh", "en") if iss.get("intro_" + lang))
+        out.append(
+            f'<section class="issue" id="{e(iss["week"])}"><h2><span class="zh">{e(iss.get("title_zh") or "")}</span>'
+            f'<span class="en">{e(iss.get("title_en") or "")}</span></h2>'
+            f'<div class="when">{mon:%Y.%m.%d} – {sun:%m.%d}</div>{intro}<div class="grid">{"".join(cards)}</div></section>')
+    if not out:
+        out = ['<p class="empty"><span class="zh">第一期即将发布。</span><span class="en">The first issue is coming soon.</span></p>']
+    return "\n".join(out), (published()[0]["week"] if published() else "")
+
+
+def load_rows() -> list[dict]:
+    """所有可展示的图（含缩略图路径、主题与标签）。"""
     topics = {(r["key"], r["pid"]): r.get("topics", []) for r in read_jsonl(META / "topics.jsonl")}
     tags = {}
     for t in read_jsonl(META / "tags.jsonl"):  # 同一张图多次标注时取最后一次
@@ -175,13 +212,21 @@ def run() -> None:
         if t:
             row.update({k: t.get(k) for k in TAG_KEEP})
         rows.append(row)
+    return rows
+
+
+def run() -> None:
+    rows = load_rows()
     SITE.mkdir(parents=True, exist_ok=True)
     cfg = yaml.safe_load((ROOT / "config" / "site.yaml").read_text()) or {}
     data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
     labels = json.dumps(LABELS, ensure_ascii=False)
     if OG_SRC.exists():
         shutil.copyfile(OG_SRC, SITE / "og.jpg")
-    (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels}))
+    (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels,
+                                                                         "__PICKS_LATEST__": _picks_latest()}))
     (SITE / "about.html").write_text(_fill(TEMPLATES / "about.html", cfg, _about_parts(rows, cfg)))
+    issues_html, latest = _picks_parts(rows)
+    (SITE / "picks.html").write_text(_fill(TEMPLATES / "picks.html", cfg, {"__ISSUES__": issues_html, "__LATEST__": latest}))
     print(f"[gallery] {len(rows)} figures ({sum(1 for x in rows if x.get('figure_role'))} tagged) "
           f"-> {SITE / 'index.html'}, about.html")

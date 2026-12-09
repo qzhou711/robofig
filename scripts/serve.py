@@ -23,6 +23,7 @@ import gzip
 import hmac
 import html
 import http.server
+import io
 import json
 import posixpath
 import re
@@ -30,8 +31,10 @@ import secrets
 import ssl
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
+import zipfile
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,7 +48,9 @@ AUTH_FILE = ROOT / "config" / "serve_auth.txt"
 TLS_DIR = ROOT / "config" / "serve_tls"
 LE_LIVE = Path.home() / ".local/share/letsencrypt/config/live"  # scripts/cert.sh 的输出位置
 ALLOWED = ("/site/", "/data/figures/", "/data/thumbs/")
-PAGE_PATHS = ("/site/", "/site/index.html")  # 记为一次访问的路径
+WEEK_RE = re.compile(r"\d{4}-W\d{2}")
+PICKS_LOCK = threading.Lock()
+PAGE_PATHS = ("/site/", "/site/index.html", "/site/picks.html", "/site/about.html")  # 记为一次访问的路径
 MAX_FAILS = 10  # 同一 IP 10 分钟内密码错误次数上限
 MAX_VOTES_PER_MIN = 30  # 同一 IP 每分钟投票 / 取消次数上限
 VOTER_COOKIE = "rf_vid"  # 浏览器投票 id（随机，HttpOnly）
@@ -181,7 +186,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not self._password_ok():
                 self._ask_password()
             else:
-                self._send(200, self._admin_page().encode(), "text/html; charset=utf-8")
+                self._admin_get(raw)
             return False
         if not self.public and not self._password_ok():
             self._ask_password()
@@ -215,6 +220,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     # ---------- POST /api/vote ----------
     def do_POST(self):
         raw, _ = self._paths()
+        if raw == "/admin/picks/api":
+            return self._picks_api()
         if raw != "/api/vote":
             return self.send_error(404)
         if not self.public and not self._password_ok():
@@ -238,6 +245,87 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._json(404, {"error": "unknown figure"})
         voted, count, err = self.db.toggle(fig, self._voter(), self.ip)
         self._json(200, {"fig": fig, "voted": voted, "count": count, "limited": err})
+
+    # ---------- /admin/picks：每周精选审核 ----------
+    def _admin_get(self, raw: str) -> None:
+        from robofig import picks
+        if raw.rstrip("/") == "/admin/picks":
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            week = q.get("week", [picks.week_id()])[0]
+            if not WEEK_RE.fullmatch(week):
+                return self.send_error(400)
+            state = json.dumps(self._picks_state(week), ensure_ascii=False).replace("</", "<\\/")
+            page = (ROOT / "robofig" / "templates" / "admin_picks.html").read_text().replace("__STATE__", state)
+            return self._send(200, page.encode(), "text/html; charset=utf-8")
+        m = re.fullmatch(r"/admin/picks/xhs/(\d{4}-W\d{2})/(\d\d(?:_cover)?\.jpg)", raw)
+        if m:
+            f = picks.XHS / m[1] / m[2]
+            return self._send(200, f.read_bytes(), "image/jpeg") if f.is_file() else self.send_error(404)
+        m = re.fullmatch(r"/admin/picks/xhs/(\d{4}-W\d{2})\.zip", raw)
+        if m:
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                for f in sorted((picks.XHS / m[1]).glob("*.jpg")):
+                    z.write(f, f"robofig_{m[1]}_{f.name}")
+            return self._send(200, buf.getvalue(), "application/zip",
+                              {"Content-Disposition": f'attachment; filename="robofig_{m[1]}_xhs.zip"'})
+        self._send(200, self._admin_page().encode(), "text/html; charset=utf-8")
+
+    def _picks_state(self, week: str) -> dict:
+        from robofig import picks
+        from robofig.thumbs import thumb_rel
+        draft = picks.load_draft(week)
+        figs, meta = {}, self.figs.get()
+        for c in (draft or {}).get("candidates", []):
+            m = meta.get(c["id"], {})
+            key, pid = c["id"].split("/", 1)
+            figs[c["id"]] = {"title": picks.plain_title(m.get("title", c["id"])),
+                             "venue": f"{m.get('venue', '')} {m.get('year', '')}", "thumb": thumb_rel(key, pid, 720)}
+        pub = picks.PICKS / f"{week}.json"
+        mon, sun = picks.week_range(week)
+        return {"week": week, "range": f"{mon:%m.%d} – {sun:%m.%d}", "draft": draft, "figs": figs,
+                "published_at": json.loads(pub.read_text()).get("published", "") if pub.exists() else "",
+                "xhs": sorted(f.name for f in (picks.XHS / week).glob("*.jpg")) if pub.exists() else []}
+
+    def _picks_api(self) -> None:
+        from robofig import picks
+        if not self._password_ok():
+            return self._ask_password()
+        origin = self.headers.get("Origin")
+        if not self.headers.get("Content-Type", "").startswith("application/json") or (
+                origin and urllib.parse.urlsplit(origin).netloc != self.headers.get("Host")):
+            return self._json(403, {"error": "forbidden"})
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            req = json.loads(self.rfile.read(min(n, 256 * 1024)))
+            action, week = req["action"], req["week"]
+        except (ValueError, KeyError, TypeError):
+            return self._json(400, {"error": "bad request"})
+        if action not in ("save", "publish", "propose") or not WEEK_RE.fullmatch(week):
+            return self._json(400, {"error": "bad request"})
+        with PICKS_LOCK:
+            try:
+                if action == "propose":
+                    picks.propose(week)
+                else:
+                    old = picks.load_draft(week)
+                    if not old:
+                        return self._json(400, {"error": "no draft"})
+                    new = req.get("draft") or {}
+                    for k in ("title_zh", "title_en", "intro_zh", "intro_en"):
+                        old[k] = str(new.get(k, old.get(k, "")))[:400]
+                    edits = {c.get("id"): c for c in new.get("candidates", []) if isinstance(c, dict)}
+                    for c in old["candidates"]:  # 只接受已有候选的修改，不接受新的图 id
+                        e = edits.get(c["id"])
+                        if e:
+                            c.update(selected=bool(e.get("selected")), zh=str(e.get("zh", ""))[:1000],
+                                     en=str(e.get("en", ""))[:1000])
+                    picks.save_draft(old)
+                    if action == "publish":
+                        picks.publish(week)
+            except SystemExit as err:
+                return self._json(400, {"error": str(err)})
+        self._json(200, {"ok": True, "state": self._picks_state(week)})
 
     # ---------- /admin/ ----------
     def _admin_page(self) -> str:
@@ -279,6 +367,7 @@ th{{background:#eef1f8}}.kpi{{display:flex;gap:12px}}.kpi div{{background:#fff;b
 .legend{{display:flex;gap:14px;font-size:12px;color:#555;margin:2px 0 6px}}.legend i{{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}}
 details{{margin:6px 0 24px}}img{{width:160px}}.ua{{color:#777;font-size:12px;max-width:360px}}small{{color:#777}}
 </style></head><body><h1>RoboFig · 访客与投票</h1>
+<p><a href="/admin/picks">→ 每周精选审核</a></p>
 <div class="kpi"><div><b>{s['views']}</b>页面打开次数</div><div><b>{s['ips']}</b>独立 IP</div>
 <div><b>{s['votes']}</b>总票数</div><div><b>{s['voters']}</b>投票 IP</div></div>
 <h2>每日独立访客</h2>
