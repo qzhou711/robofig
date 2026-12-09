@@ -2,7 +2,7 @@
 
 步骤：collect -> download -> extract -> thumbs -> gallery，或 all 依次执行；qa 生成质检缩略图；
 topics 用文字判断研究主题；tag 用本地视觉模型看图打标签（需先启动模型服务）。
-picks propose|publish 每周精选（见 robofig/picks.py）。
+picks propose|publish 每周精选（见 robofig/picks.py）；translate 把描述 / 设计要点翻成中文（--out 指定标签文件）。
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def main() -> None:
         from . import picks
         return picks.run(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="robofig")
-    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "all"])
+    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "all"])
     ap.add_argument("--keys", nargs="*", help="只处理这些会议（config/venues.yaml 的 key）")
     ap.add_argument("--limit", type=int, help="每个会议只处理前 N 篇（调试用）")
     ap.add_argument("--force", action="store_true", help="extract 时忽略缓存重新抽取")
@@ -46,6 +46,10 @@ def main() -> None:
             raise SystemExit("[tag] 没有可用的模型服务（3090 隧道和本机 8080 都不在）")
         kw = {"out": Path(a.out)} if a.out else {}
         tag.run(a.keys, a.limit, url=url, model=a.model, **kw)
+    if a.step == "translate":
+        from pathlib import Path
+        from . import translate
+        translate.run(Path(a.out) if a.out else translate.META / "tags.jsonl", a.limit, a.url or None)
     if a.step == "topics":
         topics.run(a.keys)
 

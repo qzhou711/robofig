@@ -201,6 +201,8 @@ def load_rows() -> list[dict]:
     tags = {}
     for t in read_jsonl(META / "tags.jsonl"):  # 同一张图多次标注时取最后一次
         tags[(t["key"], t["pid"])] = t
+    from .translate import load_zh, src_hash
+    zh = load_zh()
     rows = []
     for r in read_jsonl(FIGURES_INDEX):
         if r.get("status") != "ok" or r.get("rejected"):
@@ -211,6 +213,9 @@ def load_rows() -> list[dict]:
         t = tags.get((r["key"], r["pid"]))
         if t:
             row.update({k: t.get(k) for k in TAG_KEEP})
+            z = zh.get((r["key"], r["pid"]))  # 中文译文：只用和当前英文原文对应的那份
+            if z and z.get("src") == src_hash(t.get("description"), t.get("design_takeaways") or []):
+                row["description_zh"], row["design_takeaways_zh"] = z["description_zh"], z["design_takeaways_zh"]
         rows.append(row)
     return rows
 

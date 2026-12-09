@@ -195,7 +195,7 @@ function readHash(){
 // ---------- 列表 ----------
 function match(d){
   const k=$('q').value.toLowerCase(), g=id=>$(id).value;
-  if(k && !(d.title+' '+d.caption+' '+d.authors.join(' ')+' '+(d.description||'')).toLowerCase().includes(k)) return false;
+  if(k && !(d.title+' '+d.caption+' '+d.authors.join(' ')+' '+(d.description||'')+' '+(d.description_zh||'')).toLowerCase().includes(k)) return false;
   if(g('venue') && d.venue+' '+d.year!==g('venue')) return false;
   if(g('topic') && !(d.topics||[]).includes(g('topic'))) return false;
   if(g('role') && d.figure_role!==g('role') && d.secondary_role!==g('role')) return false;
@@ -240,10 +240,11 @@ function openFig(id){
   const d=DATA[BY_ID[id]]; if(!d) return; OPEN=id;
   const tags=[d.figure_role,d.secondary_role!=='none'?d.secondary_role:'',d.layout,d.background,...(d.visual_elements||[]),...(d.topics||[])].filter(Boolean);
   const pos=ROWS.indexOf(id);
+  const zh=LANG==='zh', desc=zh&&d.description_zh||d.description, tks=zh&&d.design_takeaways_zh||d.design_takeaways;  // 中文界面优先显示译文
   $('lb').innerHTML=`<button class="x" aria-label="close">✕</button>${pos>=0?`<button class="nav prev" title="${T('prev')} (←)" ${pos>0?'':'disabled'}>‹</button><button class="nav next" title="${T('next')} (→)" ${pos<ROWS.length-1?'':'disabled'}>›</button>`:''}<img src="../data/${esc(d.big||d.image)}" alt=""><div class="cap"><b>${esc(d.title)}</b><br>${esc(d.authors.join(', '))}<br><i>${esc(d.venue)} ${d.year}</i> ${voteBtn(d)} ${favBtn(d)} <button class="copy">${T('copy')}</button> · <a href="${esc(d.page_url)}" target="_blank" rel="noopener">${T('paper')}</a>${d.pdf_url?` · <a href="${esc(d.pdf_url)}" target="_blank" rel="noopener">PDF</a>`:''} · <a href="../data/${esc(d.image)}" target="_blank">${T('orig')}</a>${pos>=0?`<span class="pos">${pos+1} / ${ROWS.length}</span>`:''}
   <div class="chips" style="margin:8px 0">${tags.map(t=>`<span class="chip">${esc(lab(t))}</span>`).join('')}${d.shows_efficiency_number?`<span class="chip eff">${T('eff_chip')}</span>`:''}</div>
-  ${d.description?`<p><b>${T('desc')}:</b> ${esc(d.description)}</p>`:''}
-  ${d.design_takeaways?`<b>${T('takeaways')}:</b><ul>${d.design_takeaways.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+  ${desc?`<p><b>${T('desc')}:</b> ${esc(desc)}</p>`:''}
+  ${tks?`<b>${T('takeaways')}:</b><ul>${tks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
   <p><b>${T('caption')}:</b> ${esc(d.caption)}</p></div>`;
   $('lb').classList.add('on'); document.body.classList.add('lbopen'); $('lb').scrollTop=0; writeHash();
   [ROWS[pos+1],ROWS[pos-1]].forEach(n=>{const x=DATA[BY_ID[n]];if(x)new Image().src='../data/'+(x.big||x.image)});
