@@ -40,3 +40,15 @@ restrict,command="/home/ubuntu/research/robofig/scripts/backup_serve.sh" ssh-ed2
 - 隧道密钥：只能在服务器的 127.0.0.1:18080 开反向转发。`permitopen` 指向一个没有程序监听的端口，等于禁止正向转发（`-L`）。不能登录，也不能执行命令。
 - 备份密钥：只能运行 `backup_serve.sh`，先拍数据库快照，再交给 rrsync 只读访问 `data/`；`..` 越界和写入都会被拒绝。
 - 另需安装 rsync（服务器自带 rrsync），并在 `/etc/ssh/sshd_config.d/50-robofig-keepalive.conf` 写入 `ClientAliveInterval 30` 和 `ClientAliveCountMax 3`，让异常断开的隧道约 90 秒内释放端口。
+
+## 临时授权 Claude 登录这台电脑（`grant-claude.sh`）
+平时服务器连不到这台电脑。需要 Claude 帮你在本地操作时：
+```bash
+bash grant-claude.sh        # 授权 2 小时（也可以写小时数，如 bash grant-claude.sh 6）
+bash grant-claude.sh status # 查看是否授权中、几点到期
+bash grant-claude.sh revoke # 立即收回
+```
+- 授权时做两件事：在本机 `authorized_keys` 里加入 Claude 的公钥（带 `expiry-time` 到期时间，且只接受从隧道进来的连接），再开一条到点自动断开的临时隧道，把服务器的 127.0.0.1:2222 转到本机的 127.0.0.1:22。
+- 到期后公钥自动失效，隧道也会断开；收回时公钥会被删除。
+- 私钥只在服务器上（`~/.ssh/robofig_to_local`）。在授权期间，服务器如果被入侵，攻击者也能登录这台电脑，所以授权时间尽量短，用完就收回。
+- 需要本机运行 SSH 服务。如果没有，脚本会提示安装方法，建议设成只监听本机（`ListenAddress 127.0.0.1`）。
