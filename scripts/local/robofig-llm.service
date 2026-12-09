@@ -2,8 +2,9 @@
 Description=RoboFig vision model (llama-server on local GPU)
 
 [Service]
-# Qwen3.5 及以后的模型默认会先"思考"再回答；打标签不需要，关掉能快很多
-ExecStart=@BASE@/llama.cpp/build/bin/llama-server -m @BASE@/models/@MODEL@ --mmproj @BASE@/models/@MMPROJ@ --host 127.0.0.1 --port 18080 -ngl 99 -c 16384 -np 2 --no-webui --jinja --chat-template-kwargs '{"enable_thinking":false}'
+# 末尾的模型相关参数来自 setup.sh 的 EXTRA：关掉"先思考再回答"（打标签不需要，关掉快很多）等模型相关参数，见 setup.sh
+# 没写 -ngl：llama.cpp 默认 --fit on，自动决定哪些层放显存、哪些放内存
+ExecStart=@BASE@/llama.cpp/build/bin/llama-server -m @MODEL@ --mmproj @MMPROJ@ --host 127.0.0.1 --port 18080 -c 16384 -np 2 --no-webui @EXTRA@
 Restart=always
 RestartSec=10
 

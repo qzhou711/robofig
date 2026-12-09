@@ -10,7 +10,7 @@
 ## 安装
 ```bash
 git clone https://github.com/qzhou711/robofig.git && cd robofig/scripts/local
-bash setup.sh                       # 编译 llama.cpp(CUDA)、下载约 17.5GB 模型（默认 Qwen3.8-27B）、生成两把专用密钥、装 systemd 用户服务
+bash setup.sh                       # 编译 llama.cpp(CUDA)、下载约 37GB 模型（默认 Qwen4-35B-A3B，显存放不下的部分自动放内存）、生成两把专用密钥、装 systemd 用户服务
 sudo loginctl enable-linger $USER   # 不登录也能开机自启
 ```
 把 setup.sh 最后打印的两行公钥发给服务器管理员（Claude）。服务器会限制这两把密钥的权限：
