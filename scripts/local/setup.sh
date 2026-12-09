@@ -6,7 +6,7 @@
 # 默认模型 Qwen4-35B-A3B（2026-12，MoE，每个 token 只算 3B 参数）UD-Q4_K_XL：
 #   主体约 24.7GB + n-gram 词表(engram) 11.5GB + 视觉 0.9GB，共约 37GB。
 #   3090 的 24GB 显存放不下全部：llama.cpp 的 --fit（默认开启）会自动把一部分专家层放到内存；
-#   engram 每个 token 只查几行，指定放内存（-ot per_layer_token_embd=CPU）。需要内存约 20GB 以上。
+#   （不要手动加 -ot：只要指定了 -ot，--fit 就会放弃自动分配，整个模型硬塞进显存导致 OOM。）需要内存约 20GB 以上。
 # 换成 Qwen3.8-27B（普通模型，完全放进显存）：
 #   HF_REPO=unsloth/Qwen3.8-27B-GGUF FILES="Qwen3.8-27B-UD-Q4_K_M.gguf mmproj-F16.gguf" \
 #   EXTRA="--reasoning off" bash setup.sh
@@ -16,7 +16,7 @@ BASE=${BASE:-$HOME/robofig-local}
 HF_REPO=${HF_REPO:-unsloth/Qwen4-35B-A3B-GGUF}
 # 第一个文件是传给 -m 的模型（分片模型给第 1 片，其余分片放同一目录会自动加载），mmproj 开头的是视觉部分
 FILES=${FILES:-"UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf mmproj-BF16.gguf"}
-EXTRA=${EXTRA:-"--reasoning off -ot per_layer_token_embd=CPU"}
+EXTRA=${EXTRA:-"--reasoning off"}
 NAME=$(basename "$HF_REPO" -GGUF)          # 每个模型一个子目录：models/Qwen4-35B-A3B/
 MDIR=$BASE/models/$NAME
 HERE=$(cd "$(dirname "$0")" && pwd)
