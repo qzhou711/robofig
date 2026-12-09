@@ -102,6 +102,37 @@ class SiteDB:
             n = q("SELECT COUNT(*) FROM votes WHERE fig=?", fig)
         return voted, n, err
 
+    BOT_UA = ("bot", "spider", "crawl", "headless", "python", "curl", "wget", "go-http", "scan", "preview")
+    TZ_OFFSET = 8 * 3600  # 按北京时间切分"天"
+
+    def daily(self, days: int = 90) -> list[tuple]:
+        """[(day, 独立访客, 新访客, 中国访客, 打开次数)]，排除爬虫/脚本，连续日期（无访问补 0）。"""
+        human = " AND ".join("lower(coalesce(ua,'')) NOT LIKE ?" for _ in self.BOT_UA)
+        args = [f"%{w}%" for w in self.BOT_UA]
+        off = self.TZ_OFFSET
+        sql = f"""
+            WITH h AS (SELECT ip, country, date(ts + {off}, 'unixepoch') AS d FROM visits WHERE {human}),
+                 first AS (SELECT ip, MIN(d) AS d0 FROM h GROUP BY ip)
+            SELECT h.d, COUNT(DISTINCT h.ip),
+                   COUNT(DISTINCT CASE WHEN first.d0 = h.d THEN h.ip END),
+                   COUNT(DISTINCT CASE WHEN h.country IN ('中国','China') THEN h.ip END),
+                   COUNT(*)
+            FROM h JOIN first USING(ip)
+            WHERE h.d > date('now', '{off} seconds', '-{days} days')
+            GROUP BY h.d ORDER BY h.d"""
+        with self.lock:
+            rows = {r[0]: r for r in self.conn.execute(sql, args)}
+        from datetime import date, timedelta, datetime, timezone
+        today = datetime.fromtimestamp(time.time() + off, timezone.utc).date()
+        start = min([date.fromisoformat(d) for d in rows] + [today])
+        start = max(start, today - timedelta(days=days - 1))
+        out, d = [], start
+        while d <= today:
+            k = d.isoformat()
+            out.append(rows.get(k, (k, 0, 0, 0, 0)))
+            d += timedelta(days=1)
+        return out
+
     def stats(self) -> dict:
         q = lambda sql, *a: self.conn.execute(sql, a).fetchall()  # noqa: E731
         with self.lock:

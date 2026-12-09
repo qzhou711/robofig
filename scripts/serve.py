@@ -242,6 +242,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     # ---------- /admin/ ----------
     def _admin_page(self) -> str:
         s, figs, e = self.db.stats(), self.figs.get(), html.escape
+        daily = self.db.daily(90)
+        avg = lambda n: round(sum(r[1] for r in daily[-n:]) / max(1, min(n, len(daily))), 1)  # noqa: E731
+        rows_d = "".join(f"<tr><td>{d}</td><td>{u}</td><td>{nw}</td><td>{cn}</td><td>{pv}</td></tr>"
+                         for d, u, nw, cn, pv in reversed(daily))
 
         def ts(t):
             iso = datetime.fromtimestamp(t, timezone.utc).isoformat()
@@ -266,16 +270,60 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 body{{font:14px/1.5 -apple-system,"PingFang SC",sans-serif;margin:24px;background:#f6f6f4;color:#1c1c1c}}
 table{{border-collapse:collapse;background:#fff;margin:8px 0 24px}}td,th{{border:1px solid #e3e3de;padding:4px 8px;text-align:left;vertical-align:top}}
 th{{background:#eef1f8}}.kpi{{display:flex;gap:12px}}.kpi div{{background:#fff;border:1px solid #e3e3de;padding:8px 14px;border-radius:6px}}
-.kpi b{{display:block;font-size:22px}}img{{width:160px}}.ua{{color:#777;font-size:12px;max-width:360px}}small{{color:#777}}
+.kpi b{{display:block;font-size:22px}}.kpi{{flex-wrap:wrap}}
+.chart{{position:relative;background:#fff;border:1px solid #e3e3de;border-radius:6px;padding:12px 12px 4px;max-width:960px}}
+.chart svg{{display:block;width:100%;height:auto;overflow:visible}}.chart text{{font-size:11px;fill:#6b6b6b}}
+.chart .grid{{stroke:#eceae4}}.chart .bar{{fill:#2f5bd3}}.chart .bar.new{{fill:#9db3ec}}.chart .hit{{fill:transparent}}
+.chart .hit:hover+.hl,.chart .hl.on{{fill:rgba(47,91,211,.08)}}
+#tip{{position:absolute;pointer-events:none;background:#1c1c1c;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;display:none;white-space:nowrap}}
+.legend{{display:flex;gap:14px;font-size:12px;color:#555;margin:2px 0 6px}}.legend i{{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}}
+details{{margin:6px 0 24px}}img{{width:160px}}.ua{{color:#777;font-size:12px;max-width:360px}}small{{color:#777}}
 </style></head><body><h1>RoboFig · 访客与投票</h1>
 <div class="kpi"><div><b>{s['views']}</b>页面打开次数</div><div><b>{s['ips']}</b>独立 IP</div>
 <div><b>{s['votes']}</b>总票数</div><div><b>{s['voters']}</b>投票 IP</div></div>
+<h2>每日独立访客</h2>
+<div class="kpi"><div><b>{daily[-1][1]}</b>今日独立访客</div><div><b>{avg(7)}</b>近 7 天日均</div>
+<div><b>{avg(30)}</b>近 30 天日均</div><div><b>{max(r[1] for r in daily)}</b>单日最高</div></div>
+<div class="chart" style="margin-top:12px"><div class="legend"><span><i style="background:#2f5bd3"></i>回访访客</span><span><i style="background:#9db3ec"></i>新访客（首次出现）</span></div>
+<svg id="dchart" role="img" aria-label="每日独立访客柱状图"></svg><div id="tip"></div></div>
+<p><small>按北京时间分天；已排除爬虫、脚本和无头浏览器；独立访客按 IP 计。最近 90 天。</small></p>
+<details><summary>查看每日数据表</summary><table><tr><th>日期</th><th>独立访客</th><th>新访客</th><th>中国访客</th><th>打开次数</th></tr>{rows_d}</table></details>
 <h2>按国家 / 地区</h2><table><tr><th>国家 / 地区</th><th>独立 IP</th><th>打开次数</th></tr>{rows_c}</table>
 <h2>按城市（前 50）</h2><table><tr><th>城市</th><th>独立 IP</th><th>打开次数</th></tr>{rows_city}</table>
 <h2>最受欢迎的图（前 50）</h2><table><tr><th>票数</th><th>图</th><th>论文</th></tr>{rows_top}</table>
 <h2>最近访客（前 200 个 IP）</h2><table><tr><th>IP</th><th>位置</th><th>打开次数</th><th>投票数</th><th>首次</th><th>最近</th><th>浏览器</th></tr>{rows_ip}</table>
 <p><small>时间已换算为你的本地时区。IP 地理位置来自 <a href="https://db-ip.com">IP Geolocation by DB-IP</a>（本地数据库，城市级仅供参考）。</small></p>
-<script>document.querySelectorAll('time').forEach(t=>t.textContent=new Date(t.getAttribute('datetime')).toLocaleString())</script>
+<script>const DAILY={json.dumps(daily)};
+(function(){{
+  const svg=document.getElementById('dchart'),tip=document.getElementById('tip'),N=DAILY.length;
+  const W=900,H=240,L=34,R=8,T=8,B=24,pw=W-L-R,ph=H-T-B,SLOTS=Math.max(N,30),PAD=SLOTS-N;
+  svg.setAttribute('viewBox',`0 0 ${{W}} ${{H}}`);
+  const mx=Math.max(1,...DAILY.map(r=>r[1]));
+  const step=Math.max(1,Math.ceil(mx/4/Math.pow(10,Math.floor(Math.log10(mx/4||1))))*Math.pow(10,Math.floor(Math.log10(mx/4||1))));
+  const top=Math.ceil(mx/step)*step,y=v=>T+ph-v/top*ph,bw=pw/SLOTS,gap=Math.min(2,bw*.2);
+  let o='';
+  for(let v=0;v<=top;v+=step)o+=`<line class="grid" x1="${{L}}" x2="${{W-R}}" y1="${{y(v)}}" y2="${{y(v)}}"/><text x="${{L-6}}" y="${{y(v)+4}}" text-anchor="end">${{v}}</text>`;
+  const every=Math.ceil(N/8);
+  DAILY.forEach((r,i)=>{{
+    const [d,u,nw]=r,x=L+(i+PAD)*bw,w=Math.max(1,bw-gap),old=u-nw,rr=Math.min(4,w/2);
+    o+=`<rect class="hit" data-i="${{i}}" x="${{x}}" y="${{T}}" width="${{bw}}" height="${{ph}}"/><rect class="hl" x="${{x}}" y="${{T}}" width="${{bw}}" height="${{ph}}" fill="transparent" pointer-events="none"/>`;
+    if(old>0)o+=`<rect class="bar" x="${{x+gap/2}}" y="${{y(old)}}" width="${{w}}" height="${{ph-(y(old)-T)}}" pointer-events="none" ${{nw?'':`rx="${{rr}}"`}}/>`;
+    if(nw>0){{const y0=y(u),h=y(old)-y0-(old>0?2:0);o+=`<rect class="bar new" x="${{x+gap/2}}" y="${{y0}}" width="${{w}}" height="${{Math.max(0,h)}}" rx="${{rr}}" pointer-events="none"/>`}}
+    if(i%every===0||i===N-1)o+=`<text x="${{x+bw/2}}" y="${{H-6}}" text-anchor="middle">${{d.slice(5)}}</text>`;
+  }});
+  o+=`<line x1="${{L}}" x2="${{W-R}}" y1="${{y(0)}}" y2="${{y(0)}}" stroke="#bdbab2"/>`;
+  svg.innerHTML=o;
+  svg.addEventListener('mousemove',e=>{{
+    const t=e.target.closest('.hit');if(!t){{tip.style.display='none';return}}
+    const [d,u,nw,cn,pv]=DAILY[+t.dataset.i],box=svg.parentNode.getBoundingClientRect();
+    tip.innerHTML=`<b>${{d}}</b><br>独立访客 ${{u}}（新 ${{nw}}）<br>中国 ${{cn}} · 打开 ${{pv}} 次`;
+    tip.style.display='block';
+    let lx=e.clientX-box.left+12;if(lx+tip.offsetWidth>box.width)lx-=tip.offsetWidth+24;
+    tip.style.left=lx+'px';tip.style.top=(e.clientY-box.top-10)+'px';
+  }});
+  svg.addEventListener('mouseleave',()=>tip.style.display='none');
+}})();
+document.querySelectorAll('time').forEach(t=>t.textContent=new Date(t.getAttribute('datetime')).toLocaleString())</script>
 </body></html>"""
 
 

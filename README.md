@@ -1,3 +1,5 @@
+<p align="center"><a href="https://fig.leanrobo.com"><img src="docs/images/banner.jpg" alt="RoboFig — Learn from the best Figure 1s in robotics" width="100%"></a></p>
+
 # RoboFig — Robotics Paper Figure Gallery
 
 **Live site: https://fig.leanrobo.com** · [中文说明](README_zh.md)

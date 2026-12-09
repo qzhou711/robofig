@@ -1,3 +1,5 @@
+<p align="center"><a href="https://fig.leanrobo.com"><img src="docs/images/banner.jpg" alt="RoboFig — 机器人论文主图库" width="100%"></a></p>
+
 # RoboFig · 机器人论文主图库
 
 **在线浏览：https://fig.leanrobo.com** · [English](README.md)
