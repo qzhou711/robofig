@@ -58,10 +58,13 @@ def _doi(r: dict, p: dict) -> str | None:
 
 
 def _get(params: dict) -> dict:
-    for attempt in range(5):
+    for attempt in range(8):
         r = requests.get(API, params={**params, "api_key": API_KEY} if API_KEY else params, headers=UA, timeout=60)
         if r.status_code == 429:
-            raise SystemExit(f"[cites] OpenAlex 今日免费额度用完：{r.text[:200]}")
+            if "Insufficient budget" in r.text or attempt == 7:
+                raise SystemExit(f"[cites] OpenAlex 今日免费额度用完：{r.text[:200]}")
+            time.sleep(60)  # 短时限速（新 key 每 5 分钟最多花 0.1 美元）：等一分钟再试
+            continue
         if r.ok:
             return r.json()
         time.sleep(10 * (attempt + 1))
