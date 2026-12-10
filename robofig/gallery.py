@@ -207,6 +207,7 @@ def load_rows() -> list[dict]:
     zh = load_zh()
     from . import score
     scores = {(x["key"], x["pid"]): x for x in read_jsonl(score.SCORES) if x.get("score_version") == score.SCORE_VERSION}
+    cites = json.loads((META / "cites.json").read_text()) if (META / "cites.json").exists() else {}
     rows = []
     for r in read_jsonl(FIGURES_INDEX):
         if r.get("status") != "ok" or r.get("rejected"):
@@ -226,6 +227,9 @@ def load_rows() -> list[dict]:
             row["rec"] = rec
             row["sc"] = [sc[k] for k in score.DIMS]  # 顺序同 score.DIMS
             row["score_reasons"] = [sc["reasons"][k] for k in score.DIMS]
+        c = cites.get(f"{r['key']}/{r['pid']}")
+        if c is not None:
+            row["cites"] = c["cites"]
         row["o"] = len(rows)  # 原始顺序（按会议），"按会议"排序用
         rows.append(row)
     rows.sort(key=lambda x: -(x.get("rec") if x.get("rec") is not None else -1))  # 默认按推荐分

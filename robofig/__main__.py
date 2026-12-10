@@ -17,7 +17,7 @@ def main() -> None:
         from . import picks
         return picks.run(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="robofig")
-    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "score", "all"])
+    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "score", "cites", "all"])
     ap.add_argument("--keys", nargs="*", help="只处理这些会议（config/venues.yaml 的 key）")
     ap.add_argument("--limit", type=int, help="每个会议只处理前 N 篇（调试用）")
     ap.add_argument("--force", action="store_true", help="extract 时忽略缓存重新抽取")
@@ -67,6 +67,9 @@ def main() -> None:
         if not url:
             raise SystemExit("[score] 3090 模型服务不在线")
         score.run(url, a.limit, a.sample or None)
+    if a.step == "cites":
+        from . import cites
+        cites.run()
     if a.step == "topics":
         topics.run(a.keys)
 
