@@ -17,12 +17,13 @@ def main() -> None:
         from . import picks
         return picks.run(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="robofig")
-    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "all"])
+    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "score", "all"])
     ap.add_argument("--keys", nargs="*", help="只处理这些会议（config/venues.yaml 的 key）")
     ap.add_argument("--limit", type=int, help="每个会议只处理前 N 篇（调试用）")
     ap.add_argument("--force", action="store_true", help="extract 时忽略缓存重新抽取")
     ap.add_argument("--model", default="", help="tag：记录用的模型名（服务需先启动，见 scripts/）")
     ap.add_argument("--url", default="", help="tag：模型服务地址（默认自动：3090 隧道优先，其次本机）")
+    ap.add_argument("--sample", type=int, default=0, help="score：随机抽这么多张试打")
     ap.add_argument("--dry", default="", help="rerole：只把新判断写到这个文件，不改标签文件")
     ap.add_argument("--out", default="", help="tag：结果写到哪个文件（默认 data/meta/tags.jsonl；对比模型时另写一个）")
     a = ap.parse_args()
@@ -59,6 +60,13 @@ def main() -> None:
             raise SystemExit("[rerole] 3090 模型服务不在线")
         dry = Path(a.dry) if a.dry else None
         tag.rerole(Path(a.out) if a.out else META / "tags.jsonl", url, a.limit, dry)
+    if a.step == "score":
+        from . import score
+        from .common import llm_base
+        url = a.url or llm_base(gpu_only=True)
+        if not url:
+            raise SystemExit("[score] 3090 模型服务不在线")
+        score.run(url, a.limit, a.sample or None)
     if a.step == "topics":
         topics.run(a.keys)
 
