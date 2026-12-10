@@ -25,11 +25,13 @@ from . import arxiv
 from .common import FIGURES_INDEX, META, read_jsonl
 
 OUT = META / "cites.json"
+MISS = META / "cites_miss.json"  # 标题搜索也没找到的：{"key/pid": "2026-12-10"}，MISS_DAYS 天内不再搜，免得每晚重复花额度
 API = "https://api.openalex.org/works"
 UA = {"User-Agent": "robofig-research/0.1"}
 BATCH = 50
 SEARCH_BUDGET = 60
 REFRESH_DAYS = 14
+MISS_DAYS = 60
 
 
 def _papers() -> dict:
@@ -107,17 +109,27 @@ def run(lookup_arxiv: bool = True) -> None:
         time.sleep(1)
 
     # 3) 剩下的用标题搜索补（限量）
-    left = [r for r in todo if not fresh(f"{r['key']}/{r['pid']}")]
+    miss = json.loads(MISS.read_text()) if MISS.exists() else {}
+    recent_miss = lambda fid: fid in miss and (today - date.fromisoformat(miss[fid])).days < MISS_DAYS  # noqa: E731
+    left = [r for r in todo if not fresh(f"{r['key']}/{r['pid']}") and not recent_miss(f"{r['key']}/{r['pid']}")]
     print(f"[cites] {len(left)} without a DOI match; title search for up to {SEARCH_BUDGET}", flush=True)
     for r in left[:SEARCH_BUDGET]:
-        j = _get({"filter": "title.search:" + re.sub(r"[,|:]", " ", r["title"]), "per-page": 5,
-                  "select": "id,display_name,cited_by_count,publication_year"})
+        try:
+            j = _get({"filter": "title.search:" + re.sub(r"[,|:]", " ", r["title"]), "per-page": 5,
+                      "select": "id,display_name,cited_by_count,publication_year"})
+        except SystemExit as e:  # 额度用完：保存已查到的，明天继续
+            print(e, flush=True)
+            break
         key = arxiv._norm(r["title"])
         best = max(j.get("results", []), key=lambda w: SequenceMatcher(None, key, arxiv._norm(w["display_name"] or "")).ratio(),
                    default=None)
         if best and SequenceMatcher(None, key, arxiv._norm(best["display_name"] or "")).ratio() >= arxiv.MIN_SIM:
             old[f"{r['key']}/{r['pid']}"] = {"cites": best["cited_by_count"], "oa": best["id"].rsplit("/", 1)[-1],
                                              "year": best.get("publication_year"), "t": today.isoformat()}
+            miss.pop(f"{r['key']}/{r['pid']}", None)
+        else:
+            miss[f"{r['key']}/{r['pid']}"] = today.isoformat()
         time.sleep(1)
     OUT.write_text(json.dumps(old, indent=0))
+    MISS.write_text(json.dumps(miss, indent=0))
     print(f"[cites] done: {sum(f'{r['key']}/{r['pid']}' in old for r in rows)}/{len(rows)} with citation counts", flush=True)
