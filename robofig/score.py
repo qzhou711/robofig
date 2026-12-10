@@ -143,3 +143,18 @@ def run(url: str, limit: int | None = None, sample: int | None = None, seed: int
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         print(f"  [{i}/{len(todo)}] {f['key']}/{f['pid']} {row['secs']}s "
               + " ".join(f"{k[:3]}={s[k]}" for k in DIMS) + f" -> {row['total']}", flush=True)
+
+
+# ---------- 网站排序用的推荐分 ----------
+# 两轮人工校准（2026-12-10，共 41 对有明确偏好）：最稳定的信号是"图里有几类真实图像"（标签里的实拍 / 仿真 / 3D 渲染 / 视频帧），
+# 两轮分别 11/15、12/13；模型的主观总分单独用时第二轮只有 55%。二者 6:4 混合后两轮合计 32/41 = 78%（权重 0.5–0.8 结果相同）。
+IMAGERY = {"real_photo", "simulation_render", "3d_render", "video_frames"}
+IMAGERY_WEIGHT = 0.6
+
+
+def recommend(tag: dict | None, s: dict | None) -> float | None:
+    """推荐分 0–100；没有标签或没有打分时返回 None。"""
+    if not tag or not s:
+        return None
+    im = min(len(IMAGERY & set(tag.get("visual_elements") or [])), 3) / 3 * 100
+    return round(IMAGERY_WEIGHT * im + (1 - IMAGERY_WEIGHT) * total(s), 1)

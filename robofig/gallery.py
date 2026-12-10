@@ -25,7 +25,7 @@ from .thumbs import SIZES, thumb_rel
 
 KEEP = ["key", "pid", "venue", "year", "title", "authors", "caption", "image",
         "page_url", "pdf_url", "width", "height"]
-DETAIL_KEYS = ("caption", "description", "description_zh", "design_takeaways", "design_takeaways_zh")
+DETAIL_KEYS = ("score_reasons", "caption", "description", "description_zh", "design_takeaways", "design_takeaways_zh")
 TAG_KEEP = ["figure_role", "secondary_role", "layout", "visual_elements", "background",
             "shows_efficiency_number", "description", "design_takeaways"]
 
@@ -205,6 +205,8 @@ def load_rows() -> list[dict]:
         tags[(t["key"], t["pid"])] = t
     from .translate import load_zh, src_hash
     zh = load_zh()
+    from . import score
+    scores = {(x["key"], x["pid"]): x for x in read_jsonl(score.SCORES) if x.get("score_version") == score.SCORE_VERSION}
     rows = []
     for r in read_jsonl(FIGURES_INDEX):
         if r.get("status") != "ok" or r.get("rejected"):
@@ -218,7 +220,15 @@ def load_rows() -> list[dict]:
             z = zh.get((r["key"], r["pid"]))  # 中文译文：只用和当前英文原文对应的那份
             if z and z.get("src") == src_hash(t.get("description"), t.get("design_takeaways") or []):
                 row["description_zh"], row["design_takeaways_zh"] = z["description_zh"], z["design_takeaways_zh"]
+        sc = scores.get((r["key"], r["pid"]))
+        rec = score.recommend(t, sc)
+        if rec is not None:
+            row["rec"] = rec
+            row["sc"] = [sc[k] for k in score.DIMS]  # 顺序同 score.DIMS
+            row["score_reasons"] = [sc["reasons"][k] for k in score.DIMS]
+        row["o"] = len(rows)  # 原始顺序（按会议），"按会议"排序用
         rows.append(row)
+    rows.sort(key=lambda x: -(x.get("rec") if x.get("rec") is not None else -1))  # 默认按推荐分
     return rows
 
 
