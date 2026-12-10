@@ -91,8 +91,15 @@ def parse_crossref(url: str) -> list[dict]:
 # ---- 大型 ML / CV 会议：从 Hugging Face 上公开整理的论文数据集取列表（ai-conferences/<会议年份>）----
 # 带标题、作者、摘要和 arXiv 编号；不用访问 OpenReview（匿名访问会弹出反爬验证）。CVF 会议用官方 PDF，其余用 arXiv。
 HF_CACHE = META / "hf"
-ROBOT_KW = re.compile(r"\b(robot\w*|manipulat\w*|grasp\w*|embodied|humanoid|locomotion|dexterous|vision-language-action|"
-                      r"VLA|teleoperat\w*|legged|quadruped|sim-to-real|sim2real|bimanual|end-effector)\b", re.I)
+# 宁滥勿缺：机器人 + 具身智能 + 世界模型 + 自动驾驶 / 无人机等在物理（或仿真）世界中行动的智能体。粗筛后由模型复核（见 screen）
+ROBOT_KW = re.compile(
+    r"\b(robot\w*|manipulat\w*|grasp\w*|embodied|embodiment|humanoid\w*|locomotion|dexterous|vision-language-action|"
+    r"VLA|VLAs|teleoperat\w*|legged|quadruped\w*|sim-to-real|sim2real|real-to-sim|bimanual|end-effector|gripper\w*|"
+    r"world models?|world simulat\w*|action-conditioned|interactive (?:video|simulat\w*|environments?)|"
+    r"navigation|VLN|visuomotor|imitation learning|behavior cloning|policy learning|motion planning|"
+    r"affordance\w*|hand-object|tactile|autonomous driving|self-driving|end-to-end driving|driving scenes?|"
+    r"drones?|UAVs?|quadrotor\w*|egocentric|physical (?:world|interaction|reasoning)|household|"
+    r"agents? in 3D|3D agents?|habitat|mobile agents?)\b", re.I)
 
 
 def parse_hf(url: str) -> list[dict]:
@@ -110,7 +117,7 @@ def parse_hf(url: str) -> list[dict]:
     for p in pq.read_table(f).to_pylist():
         title, abstract = p.get("title") or "", p.get("abstract") or ""
         area = str(p.get("primary_area") or "")
-        if not (ROBOT_KW.search(title) or len(ROBOT_KW.findall(abstract)) >= 2 or "robot" in area.lower()):
+        if not (ROBOT_KW.search(title) or ROBOT_KW.search(abstract) or "robot" in area.lower()):
             continue
         aid = p.get("arxiv_id") or ""
         cvf_pdf = p.get("pdf_url") if str(p.get("pdf_url") or "").startswith("https://openaccess.thecvf.com") else ""
@@ -127,11 +134,72 @@ def parse_hf(url: str) -> list[dict]:
     return out
 
 
+def parse_openalex(url: str) -> list[dict]:
+    """url 形如 openalex:2026：OpenAlex 里当年发表、标题/摘要含机器人关键词的论文，按被引数从高到低取前 600 篇候选。
+    只保留有 arXiv 版本的（PDF 从 arXiv 下载）；之后由模型复核（screen），再按 top 截取。"""
+    from .cites import API, API_KEY, UA
+    year = url.removeprefix("openalex:")
+    kw = ('robot|robots|robotic|robotics|manipulation|humanoid|embodied|locomotion|grasping|"vision-language-action"|'
+          '"world model"|"world models"|"autonomous driving"|drone|UAV|navigation|teleoperation|"imitation learning"|"sim-to-real"')
+    out, cursor = [], "*"
+    for _ in range(3):
+        params = {"filter": f"publication_year:{year},title_and_abstract.search:{kw}", "sort": "cited_by_count:desc",
+                  "per-page": 200, "cursor": cursor,
+                  "select": "id,display_name,cited_by_count,publication_date,authorships,locations,abstract_inverted_index"}
+        r = requests.get(API, params={**params, "api_key": API_KEY} if API_KEY else params, headers=UA, timeout=120)
+        if not r.ok:
+            raise SystemExit(f"[collect] OpenAlex error {r.status_code}: {r.text[:200]}")
+        j = r.json()
+        for w in j["results"]:
+            aid = ""
+            for loc in w.get("locations") or []:
+                m = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", (loc.get("landing_page_url") or "") + " " + (loc.get("pdf_url") or ""))
+                if m:
+                    aid = m.group(1)
+                    break
+            if not aid:
+                continue
+            inv = w.get("abstract_inverted_index") or {}
+            words = sorted((i, t) for t, idx in inv.items() for i in idx)
+            out.append(dict(pid=aid.replace(".", "_"), title=w["display_name"] or "", arxiv_id=aid,
+                            authors=[a["author"]["display_name"] for a in w.get("authorships") or []][:30],
+                            abstract=" ".join(t for _, t in words), pdf_url=f"https://arxiv.org/pdf/{aid}",
+                            page_url=f"https://arxiv.org/abs/{aid}", openalex=w["id"].rsplit("/", 1)[-1],
+                            cites=w["cited_by_count"], date=w.get("publication_date")))
+        cursor = j["meta"].get("next_cursor")
+        if not cursor:
+            break
+    print(f"[collect] OpenAlex {year}: {len(out)} candidates with an arXiv version")
+    return out
+
+
+def _known_papers(skip_key: str) -> tuple[set, set]:
+    """其他会议里已收录的论文（arXiv 编号、规范化标题），用来去重。"""
+    ids, titles = set(), set()
+    for f in (META / "papers").glob("*.jsonl"):
+        if f.stem == skip_key:
+            continue
+        for p in read_jsonl(f):
+            if p.get("arxiv_id"):
+                ids.add(p["arxiv_id"])
+            titles.add(arxiv._norm(p.get("title") or ""))
+    return ids, titles
+
+
 SCREEN = META / "screen.jsonl"
-SCREEN_PROMPT = """Is this paper a ROBOTICS paper, i.e. its main subject is robots or embodied agents acting in the physical world
-(manipulation, grasping, locomotion, humanoids, robot navigation, robot learning, vision-language-action models, sim-to-real,
-teleoperation, robot hardware/control)? Answer false for papers that only mention robots as a possible application, and for
-pure computer vision, autonomous-driving perception, video generation, games or generic RL benchmarks without a robot.
+SCREEN_VERSION = "v2"  # v2：放宽到具身智能、世界模型、自动驾驶等，宁滥勿缺
+SCREEN_PROMPT = """We collect papers for a gallery of ROBOTICS and EMBODIED AI figures, and we prefer to include too much rather than miss anything.
+Answer true if the paper is in ANY way about robots, embodied agents, or the models they use, including:
+- robots of any kind: manipulation, grasping, locomotion, humanoids, legged robots, drones / UAVs, mobile robots, hardware, control, tactile sensing;
+- robot learning: imitation learning, reinforcement learning for control, vision-language-action (VLA) models, policies, sim-to-real, teleoperation, datasets and benchmarks;
+- embodied AI: agents acting in physical or simulated 3D environments, embodied navigation / VLN, household or instruction-following agents, embodied question answering and planning;
+- world models: learned simulators, action-conditioned or interactive video / world generation, predictive models of physical dynamics, world models for games or driving that an agent could act in;
+- autonomous driving: planning, end-to-end driving, driving world models and simulation, driving perception;
+- perception and generation aimed at acting in the world: affordances, hand-object or human-object interaction, egocentric video, 3D scene understanding / reconstruction / spatial reasoning for agents, physical reasoning, human motion that could drive humanoids.
+When in doubt, answer true.
+Answer false only if the paper clearly has nothing to do with agents acting in the physical or a simulated 3D world,
+e.g. pure language models, text or code tasks, image classification, generic image / video generation with no notion of action or physics,
+medical imaging, theory, or optimization methods.
 Return JSON {{"robotics": true/false}}.
 
 Title: {title}
@@ -140,7 +208,10 @@ Abstract: {abstract}"""
 
 def screen(key: str, rows: list[dict]) -> list[dict]:
     """用模型读标题 + 摘要复核是否是机器人论文；结果缓存在 data/meta/screen.jsonl，重跑不重复问。"""
-    cache = {(r["key"], r["pid"]): r["robotics"] for r in read_jsonl(SCREEN)}
+    cache = {}
+    for r in read_jsonl(SCREEN):  # v1 判为是的仍算是（v2 更宽）；其余按 v2 重新问
+        if r.get("v") == SCREEN_VERSION or r["robotics"]:
+            cache[(r["key"], r["pid"])] = r["robotics"]
     url = llm_base()
     keep = []
     for r in rows:
@@ -155,14 +226,14 @@ def screen(key: str, rows: list[dict]) -> list[dict]:
             resp.raise_for_status()
             cache[k] = bool(json.loads(resp.json()["choices"][0]["message"]["content"])["robotics"])
             with open(SCREEN, "a") as fh:
-                fh.write(json.dumps({"key": key, "pid": r["pid"], "robotics": cache[k]}) + "\n")
+                fh.write(json.dumps({"key": key, "pid": r["pid"], "robotics": cache[k], "v": SCREEN_VERSION}) + "\n")
         if cache[k]:
             keep.append(r)
     print(f"[collect] {key}: model screen kept {len(keep)}/{len(rows)}")
     return keep
 
 
-PARSERS = {"pmlr": parse_pmlr, "rss": parse_rss, "crossref": parse_crossref, "hf": parse_hf}
+PARSERS = {"pmlr": parse_pmlr, "rss": parse_rss, "crossref": parse_crossref, "hf": parse_hf, "openalex": parse_openalex}
 
 
 def run(keys: list[str] | None = None) -> None:
@@ -171,8 +242,15 @@ def run(keys: list[str] | None = None) -> None:
         if keys and key not in keys:
             continue
         rows = PARSERS[cfg["type"]](cfg["url"])
+        if cfg.get("dedup"):  # 跳过其他会议已收录的同一篇论文
+            ids, titles = _known_papers(key)
+            n0 = len(rows)
+            rows = [r for r in rows if r.get("arxiv_id") not in ids and arxiv._norm(r["title"]) not in titles]
+            print(f"[collect] {key}: {n0 - len(rows)} already collected under another venue")
         if cfg.get("screen"):
             rows = screen(key, rows)
+        if cfg.get("top"):
+            rows = rows[:cfg["top"]]
         for r in rows:
             r.update(key=key, venue=cfg["venue"], year=cfg["year"])
         if cfg.get("pdf_source") == "arxiv":

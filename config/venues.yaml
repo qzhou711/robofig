@@ -157,3 +157,14 @@ iccv2025:
   type: hf
   url: hf:ai-conferences/ICCV2025
   screen: true
+
+# ---- 当年高引 ----
+# OpenAlex 里 2026 年发表、被引最多的机器人论文（有 arXiv 版本的）：关键词粗筛 -> 去掉已在其他会议收录的 -> 模型复核 -> 取前 100
+top2026:
+  venue: Top-cited
+  year: 2026
+  type: openalex
+  url: openalex:2026
+  dedup: true
+  screen: true
+  top: 100
