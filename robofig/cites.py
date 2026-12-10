@@ -29,7 +29,9 @@ MISS = META / "cites_miss.json"  # 标题搜索也没找到的：{"key/pid": "20
 API = "https://api.openalex.org/works"
 UA = {"User-Agent": "robofig-research/0.1"}
 BATCH = 50
-SEARCH_BUDGET = 60
+KEY_FILE = Path.home() / ".secrets" / "openalex.key"  # 免费 API key（每天 1 美元额度）；不在仓库里
+API_KEY = KEY_FILE.read_text().strip() if KEY_FILE.exists() else ""
+SEARCH_BUDGET = 800 if API_KEY else 60  # 标题搜索每次 0.001 美元；有 key 时每天约可搜 900 次，留点余量
 REFRESH_DAYS = 14
 MISS_DAYS = 60
 
@@ -57,14 +59,13 @@ def _doi(r: dict, p: dict) -> str | None:
 
 def _get(params: dict) -> dict:
     for attempt in range(5):
-        r = requests.get(API, params=params, headers=UA, timeout=60)
+        r = requests.get(API, params={**params, "api_key": API_KEY} if API_KEY else params, headers=UA, timeout=60)
         if r.status_code == 429:
             raise SystemExit(f"[cites] OpenAlex 今日免费额度用完：{r.text[:200]}")
         if r.ok:
             return r.json()
         time.sleep(10 * (attempt + 1))
-    r.raise_for_status()
-    return {}
+    raise SystemExit(f"[cites] OpenAlex error {r.status_code}: {r.text[:200]}")  # 不用 raise_for_status：它会把带 key 的 URL 打进日志
 
 
 def run(lookup_arxiv: bool = True) -> None:
