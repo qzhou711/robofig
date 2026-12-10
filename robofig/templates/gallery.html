@@ -49,8 +49,7 @@ footer{color:var(--muted);font-size:12px;padding:8px 20px 24px}footer a{color:va
 
 /* ---- 品牌 ---- */
 .brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit}
-.mark{width:26px;height:26px;border-radius:7px;flex:none;display:grid;place-items:center;color:#fff;font:800 15px/1 -apple-system,sans-serif;
-  background:linear-gradient(135deg,#2f7bf0,#a24bdf 55%,#f2704a);box-shadow:0 1px 3px rgba(80,60,160,.25)}
+.mark{width:28px;height:28px;flex:none;display:block;border-radius:7px;box-shadow:0 1px 3px rgba(80,60,160,.25)}.mark svg{width:100%;height:100%;display:block}
 .wm{font-weight:800;letter-spacing:-.01em;background:linear-gradient(90deg,#2f7bf0,#a24bdf 55%,#f2704a);-webkit-background-clip:text;background-clip:text;color:transparent}
 h1{display:flex;align-items:baseline}
 /* ---- 控件 ---- */
@@ -108,7 +107,7 @@ footer{padding:8px 10px 24px}
 </style></head><body>
 <div id="intro" hidden><span id="introtxt"></span> <a href="about.html" data-i18n="more"></a><button class="x2" aria-label="close">✕</button></div>
 <header>
-<div class="row"><h1><a class="brand" href="./"><span class="mark">F</span><span class="wm">__NAME__</span></a><small data-i18n="tagline"></small></h1>
+<div class="row"><h1><a class="brand" href="./"><span class="mark">__LOGO__</span><span class="wm">__NAME__</span></a><small data-i18n="tagline"></small></h1>
 <input type="search" id="q">
 <select id="venue"><option value="" data-i18n="all_venues"></option></select>
 <select id="topic"><option value="" data-i18n="all_topics"></option></select>
@@ -166,7 +165,7 @@ function fill(sel, vals){
   [...new Set(vals)].filter(Boolean).sort().forEach(v=>el.add(new Option(lab(v),v))); el.value=keep;
 }
 function intro(){
-  const v=[...new Set(DATA.map(d=>d.venue))].join(' · ');
+  const cnt={};DATA.forEach(d=>cnt[d.venue]=(cnt[d.venue]||0)+1);const v=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).join(' · ');
   $('introtxt').innerHTML=T('intro').replace('{n}',DATA.length).replace('{v}',esc(v));
   $('intro').hidden=localStorage.getItem('intro_closed')==='1';
 }

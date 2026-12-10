@@ -14,6 +14,7 @@ from __future__ import annotations
 import html
 import hashlib
 import json
+import urllib.parse
 import shutil
 from collections import Counter
 from pathlib import Path
@@ -102,11 +103,25 @@ GH_ICON = ('<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" f
            '3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53'
            '-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07'
            '-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
-FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient "
-           "id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232f7bf0'/%3E%3Cstop offset='.55' "
-           "stop-color='%23a24bdf'/%3E%3Cstop offset='1' stop-color='%23f2704a'/%3E%3C/linearGradient%3E%3C/defs%3E"
-           "%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M22 48V16h22v7H30v6h12v7H30v12z' "
-           "fill='white'/%3E%3C/svg%3E")
+LOGO_SVG = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' role='img' aria-label='RoboFig'><defs><linearGradient "
+            "id='rfg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#2f7bf0'/><stop offset='.55' stop-color='#a24bdf'/>"
+            "<stop offset='1' stop-color='#f2704a'/></linearGradient></defs><rect width='64' height='64' rx='14' fill='url(#rfg)'/>"
+            "<rect x='10' y='10' width='44' height='44' rx='7' fill='#fff' fill-opacity='.16'/>"
+            "<g fill='none' stroke='#fff' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'>"
+            "<path d='M16 50h18M25 50V41L33 27L46 31M44 25.5l5 4.5-3 6'/></g>"
+            "<circle cx='25' cy='41' r='3.4' fill='#fff'/><circle cx='33' cy='27' r='3.4' fill='#fff'/>"
+            "<path d='M44 12l1.6 4.4L50 18l-4.4 1.6L44 24l-1.6-4.4L38 18l4.4-1.6z' fill='#fff'/></svg>")  # 机械臂 + 闪光
+FAVICON = "data:image/svg+xml," + urllib.parse.quote(LOGO_SVG, safe=" =:/'")
+# GitHub Star 按钮：网站无法替用户点 Star（GitHub 不允许），按钮直达仓库页并显示实时 Star 数
+STAR_CSS = (".star{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid #d9d9d3;border-radius:8px;"
+            "background:#fff;color:#1c1c1c!important;text-decoration:none!important;font-size:13px;font-weight:600;line-height:20px}"
+            ".star:hover{border-color:#e3b341;background:#fffbea}.star svg{width:15px;height:15px}"
+            ".star b{font-weight:600;padding-left:7px;border-left:1px solid #e3e3de;color:#555}")
+STAR_JS = """<script>addEventListener('DOMContentLoaded',()=>{const els=document.querySelectorAll('.star b');if(!els.length)return;
+const show=n=>els.forEach(e=>{e.textContent=n>=1000?(n/1000).toFixed(1)+'k':n;e.hidden=false});
+const c=JSON.parse(localStorage.getItem('gh_stars')||'null');if(c&&Date.now()-c.t<36e5)return show(c.n);
+fetch('https://api.github.com/repos/__REPO_PATH__').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.stargazers_count!=null){
+localStorage.setItem('gh_stars',JSON.stringify({t:Date.now(),n:j.stargazers_count}));show(j.stargazers_count)}}).catch(()=>{})})</script>"""
 OG_SRC = ROOT / "docs" / "images" / "social-preview.jpg"
 
 
@@ -123,16 +138,22 @@ def _head(cfg: dict) -> str:
         out += [f'<meta property="og:url" content="{e(url)}/site/">',
                 f'<meta property="og:image" content="{e(url)}/site/og.jpg">',
                 '<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">']
+    if cfg.get("repo_url"):
+        out += [f"<style>{STAR_CSS}</style>",
+                STAR_JS.replace("__REPO_PATH__", e(cfg["repo_url"].rstrip("/").split("github.com/")[-1]))]
     return "\n".join(out)
 
 
 def _fill(tmpl: Path, cfg: dict, extra: dict) -> str:
     e = html.escape
     name, repo = e(cfg.get("name") or "RoboFig"), e(cfg.get("repo_url") or "")
+    star = (f'<a class="star" href="{repo}" target="_blank" rel="noopener" title="Star on GitHub">{GH_ICON}'
+            f'<span>Star</span><b hidden></b></a>') if repo else ""
     out = tmpl.read_text()
     for k, v in {**extra,
-                 "__REPO_LINK__": f'<a class="gh" href="{repo}" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">{GH_ICON}</a>' if repo else "",
-                 "__REPO_NAV__": f'<a class="gh" href="{repo}" target="_blank" rel="noopener">{GH_ICON} GitHub</a>' if repo else "",
+                 "__REPO_LINK__": star,
+                 "__LOGO__": LOGO_SVG,
+                 "__REPO_NAV__": star,
                  "__HEAD__": _head(cfg),
                  "__NAME__": name}.items():
         out = out.replace(k, v)
@@ -142,22 +163,39 @@ def _fill(tmpl: Path, cfg: dict, extra: dict) -> str:
 def _about_parts(rows: list[dict], cfg: dict) -> dict:
     e = html.escape
     repo, mail = e(cfg.get("repo_url") or ""), e(cfg.get("contact") or "")
-    by = Counter(f"{r['venue']} {r['year']}" for r in rows)
-    table = lambda h1, h2: (f"<table><tr><th>{h1}</th><th>{h2}</th></tr>"  # noqa: E731
-                            + "".join(f"<tr><td>{e(v)}</td><td>{n}</td></tr>" for v, n in sorted(by.items()))
-                            + f"<tr><td><b>{'合计' if h1 == '会议' else 'Total'}</b></td><td><b>{len(rows)}</b></td></tr></table>")
+    # 收录范围：按会议系列合并成一段（年份写成区间）
+    groups = {}
+    for r in rows:
+        v = r["venue"].replace("SIGGRAPH Asia", "SIGGRAPH")
+        g = groups.setdefault(v, [0, set()])
+        g[0] += 1
+        g[1].add(int(r["year"]))
+    yrs = lambda ys: f"{min(ys)}–{max(ys)}" if len(ys) > 1 else f"{min(ys)}"  # noqa: E731
+    robo = [v for v in ("CoRL", "RSS") if v in groups]
+    gfx = [v for v in ("SIGGRAPH",) if v in groups]
+    ml = sorted(v for v in groups if v not in robo + gfx)
+    n_ml = sum(groups[v][0] for v in ml)
+    ml_years = set().union(*(groups[v][1] for v in ml)) if ml else set()
+    zh_parts = [f"{v} {yrs(groups[v][1])}（{groups[v][0]} 张）" for v in robo]
+    zh_parts += [f"SIGGRAPH / SIGGRAPH Asia {yrs(groups['SIGGRAPH'][1])}（{groups['SIGGRAPH'][0]} 张）"] if gfx else []
+    zh_parts += [f"{'、'.join(ml)} {yrs(ml_years)} 中的机器人相关论文（{n_ml} 张）"] if ml else []
+    en_parts = [f"{v} {yrs(groups[v][1])} ({groups[v][0]})" for v in robo]
+    en_parts += [f"SIGGRAPH / SIGGRAPH Asia {yrs(groups['SIGGRAPH'][1])} ({groups['SIGGRAPH'][0]})"] if gfx else []
+    en_parts += [f"robotics papers from {', '.join(ml)} {yrs(ml_years)} ({n_ml})"] if ml else []
+    stats_zh = f"<p>目前共收录 <b>{len(rows)}</b> 张主图：{'，'.join(zh_parts)}。持续扩充中。</p>"
+    stats_en = f"<p><b>{len(rows)}</b> teaser figures so far: {'; '.join(en_parts)}. More are being added.</p>"
     issue = f'<a href="{repo}/issues" target="_blank" rel="noopener">GitHub Issues</a>' if repo else ""
     email = f'<a href="mailto:{mail}">{mail}</a>' if mail else ""
     zh = "通过" + "或".join(x for x in (f"在 {issue} 提交" if issue else "", f"发邮件至 {email}" if email else "") if x) \
         if (issue or email) else "联系站点维护者"
     en = " or ".join(x for x in (f"open an issue on {issue}" if issue else "", f"email {email}" if email else "") if x) \
         if (issue or email) else "contact the site maintainer"
-    oss_zh = (f'<h2>开源</h2><p>代码（抽图、打标签、建站）全部开源：<a href="{repo}" target="_blank" rel="noopener">{repo}</a>。'
-              '觉得有用欢迎点个 ★ Star，也欢迎提 Issue 推荐论文或反馈问题。</p>') if repo else ""
-    oss_en = (f'<h2>Open source</h2><p>All code (figure extraction, tagging, website) is open source at '
-              f'<a href="{repo}" target="_blank" rel="noopener">{repo}</a>. If you find it useful, please give it a ★ star; '
-              'issues suggesting papers or reporting problems are welcome.</p>') if repo else ""
-    return {"__STATS_ZH__": table("会议", "图数"), "__STATS_EN__": table("Venue", "Figures"),
+    star = (f'<a class="star" href="{repo}" target="_blank" rel="noopener">{GH_ICON}<span>Star on GitHub</span><b hidden></b></a>')
+    oss_zh = (f'<div class="oss"><p>⭐ <b>代码全部开源</b>（抽图、打标签、建站）。觉得有用的话，欢迎去 GitHub 点个 Star，'
+              f'这是对我们最大的支持；也欢迎提 Issue 推荐论文。</p>{star}</div>') if repo else ""
+    oss_en = (f'<div class="oss"><p>⭐ <b>Fully open source</b> (figure extraction, tagging, website). If you find it useful, '
+              f'please star it on GitHub — it helps a lot. Issues suggesting papers are welcome.</p>{star}</div>') if repo else ""
+    return {"__STATS_ZH__": stats_zh, "__STATS_EN__": stats_en,
             "__CONTACT_ZH__": zh, "__CONTACT_EN__": en, "__OSS_ZH__": oss_zh, "__OSS_EN__": oss_en}
 
 

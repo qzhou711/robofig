@@ -15,18 +15,21 @@ code{background:#eef1f8;padding:0 4px;border-radius:4px}
 html[lang=zh] .en, html[lang=en] .zh{display:none}
 table{display:block;overflow-x:auto}
 @media (max-width:600px){.wrap{padding:16px 14px 40px}body{font-size:14px}}
-.gh{display:inline-flex;align-items:center;gap:5px}.gh svg{color:#1c1c1c}
+.hero{display:flex;align-items:center;gap:16px;margin:10px 0 4px}.hero .logo{width:64px;height:64px;flex:none;border-radius:16px;box-shadow:0 4px 14px rgba(120,70,200,.25)}
+.hero .logo svg{width:100%;height:100%;display:block}.hero h1{margin:0}.hero p{margin:2px 0 0;color:#666}
+.oss{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #e8e2c8;border-radius:12px;padding:12px 16px;margin:16px 0 6px;
+background:linear-gradient(90deg,#fffbea,#fff)}.oss p{margin:0;flex:1;min-width:220px}.oss .star{font-size:15px;padding:6px 14px}.oss .star svg{width:18px;height:18px}
 </style></head><body><div class="wrap">
 <nav><a href="./">← <span class="zh">返回图库</span><span class="en">Back to gallery</span></a>__REPO_NAV__<button id="lang"></button></nav>
 
 <div class="zh">
-<h1>关于 __NAME__</h1>
+<div class="hero"><span class="logo">__LOGO__</span><div><h1>关于 __NAME__</h1><p>机器人与图形学顶会论文主图库</p></div></div>
+__OSS_ZH__
 <p>__NAME__ 收集机器人与图形学顶会论文的<b>主图（Figure 1 / teaser）</b>，按研究主题、图的作用、版式、视觉元素等分类，
 帮助研究者学习如何画出清晰、好看的论文主图，也可以作为 AI 生成主图的参考素材。</p>
 
 <h2>收录范围</h2>
 __STATS_ZH__
-<p>持续扩充中（计划加入 ICRA、IROS、ICLR、NeurIPS、CVPR 中的机器人论文）。</p>
 
 <h2>如何生成</h2>
 <ul>
@@ -48,18 +51,17 @@ __STATS_ZH__
 <p>每张图右下角的 ♥ 可以投票（同一浏览器每张图一票，再点取消；同一网络有上限以防刷票）。
 为统计来访地区与投票，本站会记录访问者的 IP、大致地理位置、浏览器标识与投票记录，仅用于站内统计，不会提供给第三方。</p>
 
-__OSS_ZH__
 </div>
 
 <div class="en">
-<h1>About __NAME__</h1>
+<div class="hero"><span class="logo">__LOGO__</span><div><h1>About __NAME__</h1><p>A gallery of teaser figures from top robotics &amp; graphics venues</p></div></div>
+__OSS_EN__
 <p>__NAME__ collects the <b>teaser figures (Figure 1)</b> of papers from top robotics and graphics venues, organized by research topic,
 figure role, layout and visual elements, to help researchers learn how to design clear and attractive paper figures.
 It can also serve as reference material for AI-assisted figure generation.</p>
 
 <h2>Coverage</h2>
 __STATS_EN__
-<p>Growing: robotics papers from ICRA, IROS, ICLR, NeurIPS and CVPR are planned.</p>
 
 <h2>How it is built</h2>
 <ul>
@@ -83,7 +85,6 @@ Automated traffic is rate-limited and capped, and abusive clients are blocked. F
 To count visitors by region and tally votes, this site logs visitor IP addresses, approximate location, browser user agent and votes.
 This data is used only for on-site statistics and is never shared with third parties.</p>
 
-__OSS_EN__
 </div>
 </div>
 <script>
