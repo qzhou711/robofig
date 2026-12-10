@@ -126,11 +126,11 @@ footer{padding:8px 10px 24px}
 <button id="reset" data-i18n="reset"></button></div>
 </header>
 <div id="bar"></div>
-<main id="grid"></main>
+<main id="grid"></main><div id="sentinel" style="height:1px"></div>
 <footer><span data-i18n="footer"></span> <a href="about.html" data-i18n="about"></a></footer>
 <div id="lb"></div><div id="toast"></div>
 <script>
-const DATA = __DATA__, LABELS = __LABELS__, PICKS_LATEST = '__PICKS_LATEST__';
+const DATA = __DATA__, LABELS = __LABELS__, DETAILS_URL = '__DETAILS__', PICKS_LATEST = '__PICKS_LATEST__';
 const I18N = {
  zh:{tagline:'机器人论文主图库',more:'了解更多 →',intro:'收录 <b>{n}</b> 张机器人与图形学顶会论文的 Figure 1（{v}），可按主题、版式、视觉元素筛选，看看好的主图是怎么画的。',empty:'没有符合条件的图',clear:'清除筛选',prev:'上一张',next:'下一张',search:'搜索标题 / 图注 / 作者 / 描述…',all_venues:'全部会议',all_topics:'全部主题',about:'关于',
   role:'图的作用',layout:'版式',elem:'视觉元素',bg:'底色',eff:'图中有效率数字',tagged:'只看已打标签',mine:'只看我投过的',
@@ -195,7 +195,7 @@ function readHash(){
 // ---------- 列表 ----------
 function match(d){
   const k=$('q').value.toLowerCase(), g=id=>$(id).value;
-  if(k && !(d.title+' '+d.caption+' '+d.authors.join(' ')+' '+(d.description||'')+' '+(d.description_zh||'')).toLowerCase().includes(k)) return false;
+  if(k && !(d.title+' '+(d.caption||'')+' '+d.authors.join(' ')+' '+(d.description||'')+' '+(d.description_zh||'')).toLowerCase().includes(k)) return false;
   if(g('venue') && d.venue+' '+d.year!==g('venue')) return false;
   if(g('topic') && !(d.topics||[]).includes(g('topic'))) return false;
   if(g('role') && d.figure_role!==g('role') && d.secondary_role!==g('role')) return false;
@@ -220,18 +220,30 @@ function chips(d){
 }
 let ROWS=[];
 function render(){
-  const rows=DATA.filter(match); ROWS=rows.map(fid);
+  const rows=DATA.filter(match);
   ctl.forEach(id=>{const el=$(id);if(el.tagName==='SELECT')el.classList.toggle('active',!!el.value)});
   if($('sort').value==='votes') rows.sort((a,b)=>vc(b)-vc(a));
+  ROWS=rows.map(fid);  // 放大图里的上一张 / 下一张按当前排序
   $('count').textContent=rows.length+' / '+DATA.length+' '+T('count');
   $('favbtn').textContent=T('fav_btn')+(FAVS.size?' '+FAVS.size:''); $('favbtn').classList.toggle('on',$('fav').checked);
   const bar=$('bar');
   if(BOARD){bar.innerHTML=`<b>📌 ${T('board')}</b><span>${BOARD.length} ${T('count')}</span><span class="sp"></span><button class="pri" data-a="bsave">${T('board_save')}</button><button data-a="bexit">${T('board_exit')}</button>`;bar.classList.add('on')}
   else if($('fav').checked){bar.innerHTML=`<b>★ ${T('fav_mine')}</b><span>${FAVS.size} ${T('count')}</span>${FAVS.size?'':`<span style="color:var(--muted)">${T('fav_none')}</span>`}<span class="sp"></span>${FAVS.size?`<button class="pri" data-a="fshare">${T('fav_share')}</button><button data-a="fclear">${T('fav_clear')}</button>`:''}`;bar.classList.add('on')}
   else bar.classList.remove('on');
-  $('grid').innerHTML=rows.length?rows.map(d=>`<div class="card" data-f="${esc(fid(d))}"><div class="imgbox"><img class="ld" loading="lazy" src="../data/${esc(d.thumb||d.image)}"${d.srcset?` srcset="${esc(d.srcset)}" sizes="(max-width:760px) 100vw, 480px"`:''} width="${d.width}" height="${d.height}" alt=""></div><div class="meta mrow"><div><div class="t">${esc(d.title)}</div><div class="v">${esc(d.venue)} ${d.year}</div><div class="chips">${chips(d)}</div></div><div class="acts">${favBtn(d)}${voteBtn(d)}</div></div></div>`).join(''):`<div class="empty">${T('empty')}<br><button class="clear">${T('clear')}</button></div>`;
-  $('grid').querySelectorAll('img.ld').forEach(i=>{if(i.complete&&i.naturalWidth)i.classList.remove('ld')});
+  SHOWN=rows; NSHOWN=0;
+  $('grid').innerHTML=rows.length?'':`<div class="empty">${T('empty')}<br><button class="clear">${T('clear')}</button></div>`;
+  more();
 }
+// 分批渲染：先放 PAGE 张，滚到底部附近再追加，图多时首屏不卡
+const PAGE=60; let SHOWN=[], NSHOWN=0;
+const cardHtml=d=>`<div class="card" data-f="${esc(fid(d))}"><div class="imgbox"><img class="ld" loading="lazy" src="../data/${esc(d.thumb||d.image)}"${d.srcset?` srcset="${esc(d.srcset)}" sizes="(max-width:760px) 100vw, 480px"`:''} width="${d.width}" height="${d.height}" alt=""></div><div class="meta mrow"><div><div class="t">${esc(d.title)}</div><div class="v">${esc(d.venue)} ${d.year}</div><div class="chips">${chips(d)}</div></div><div class="acts">${favBtn(d)}${voteBtn(d)}</div></div></div>`;
+function more(){
+  if(NSHOWN>=SHOWN.length) return;
+  const g=$('grid'), n=NSHOWN+PAGE; g.insertAdjacentHTML('beforeend', SHOWN.slice(NSHOWN,n).map(cardHtml).join('')); NSHOWN=n;
+  g.querySelectorAll('img.ld').forEach(i=>{if(i.complete&&i.naturalWidth)i.classList.remove('ld')});
+  requestAnimationFrame(()=>{if($('sentinel').getBoundingClientRect().top<innerHeight+1500)more()});  // 一批不够填满时继续
+}
+new IntersectionObserver(es=>{if(es[0].isIntersecting)more()},{rootMargin:'1500px'}).observe($('sentinel'));
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.remove('ld')},true);
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.classList.remove('ld')},true);
 
@@ -245,7 +257,7 @@ function openFig(id){
   <div class="chips" style="margin:8px 0">${tags.map(t=>`<span class="chip">${esc(lab(t))}</span>`).join('')}${d.shows_efficiency_number?`<span class="chip eff">${T('eff_chip')}</span>`:''}</div>
   ${desc?`<p><b>${T('desc')}:</b> ${esc(desc)}</p>`:''}
   ${tks?`<b>${T('takeaways')}:</b><ul>${tks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
-  <p><b>${T('caption')}:</b> ${esc(d.caption)}</p></div>`;
+  ${d.caption?`<p><b>${T('caption')}:</b> ${esc(d.caption)}</p>`:''}</div>`;
   $('lb').classList.add('on'); document.body.classList.add('lbopen'); $('lb').scrollTop=0; writeHash();
   [ROWS[pos+1],ROWS[pos-1]].forEach(n=>{const x=DATA[BY_ID[n]];if(x)new Image().src='../data/'+(x.big||x.image)});
 }
@@ -303,6 +315,9 @@ $('filt').onclick=()=>document.querySelector('header').classList.toggle('open');
 window.addEventListener('storage',e=>{if(e.key==='favs'){FAVS=new Set(JSON.parse(e.newValue||'[]'));render()}});
 applyLang();
 const startFig=readHash(); render(); if(startFig)openFig(startFig);
+// 详情（图注、描述、设计要点）异步加载；到了之后有搜索词就重新筛选，放大图开着就刷新
+fetch(DETAILS_URL).then(r=>r.json()).then(j=>{DATA.forEach(d=>Object.assign(d,j[fid(d)]||{}));
+  if($('q').value)render(); if(OPEN)openFig(OPEN)}).catch(()=>{});
 window.addEventListener('hashchange',()=>{const f=readHash();render();f?openFig(f):closeFig()});
 fetch('/api/votes').then(r=>r.ok?r.json():Promise.reject()).then(j=>{
   VOTES={counts:j.counts,mine:new Set(j.mine)};

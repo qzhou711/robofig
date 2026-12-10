@@ -152,16 +152,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return vid
 
     def _send_page(self, path: str) -> bool:
-        """HTML 页面：浏览器支持时 gzip 压缩（1MB 的浏览页压到约 1/6）。返回 False 表示交给静态处理。"""
+        """HTML 页面与 details.json：浏览器支持时 gzip 压缩（约压到 1/4）。返回 False 表示交给静态处理。"""
         f = ROOT / path.lstrip("/")
         if f.is_dir():
             f = f / "index.html"
-        if f.suffix != ".html" or not f.is_file() or "gzip" not in self.headers.get("Accept-Encoding", ""):
+        if f.suffix not in (".html", ".json") or not f.is_file() or "gzip" not in self.headers.get("Accept-Encoding", ""):
             return False
         m = f.stat().st_mtime
         if GZIP_CACHE.get(path, (0,))[0] != m:
             GZIP_CACHE[path] = (m, gzip.compress(f.read_bytes(), 6))
-        self._send(200, GZIP_CACHE[path][1], "text/html; charset=utf-8",
+        ctype = "text/html; charset=utf-8" if f.suffix == ".html" else "application/json"
+        self._send(200, GZIP_CACHE[path][1], ctype,
                    {"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
         return True
 

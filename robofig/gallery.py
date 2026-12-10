@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import html
+import hashlib
 import json
 import shutil
 from collections import Counter
@@ -24,6 +25,7 @@ from .thumbs import SIZES, thumb_rel
 
 KEEP = ["key", "pid", "venue", "year", "title", "authors", "caption", "image",
         "page_url", "pdf_url", "width", "height"]
+DETAIL_KEYS = ("caption", "description", "description_zh", "design_takeaways", "design_takeaways_zh")
 TAG_KEEP = ["figure_role", "secondary_role", "layout", "visual_elements", "background",
             "shows_efficiency_number", "description", "design_takeaways"]
 
@@ -224,11 +226,20 @@ def run() -> None:
     rows = load_rows()
     SITE.mkdir(parents=True, exist_ok=True)
     cfg = yaml.safe_load((ROOT / "config" / "site.yaml").read_text()) or {}
-    data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
+    # 图注 / 描述 / 设计要点占数据的大头：拆到 details.json，页面先出卡片再异步加载
+    lean, details = [], {}
+    for r in rows:
+        det = {k: r[k] for k in DETAIL_KEYS if r.get(k)}
+        lean.append({k: v for k, v in r.items() if k not in DETAIL_KEYS})
+        details[f"{r['key']}/{r['pid']}"] = det
+    det_bytes = json.dumps(details, ensure_ascii=False, separators=(",", ":")).encode()
+    (SITE / "details.json").write_bytes(det_bytes)
+    det_url = "details.json?v=" + hashlib.sha1(det_bytes).hexdigest()[:10]
+    data = json.dumps(lean, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     labels = json.dumps(LABELS, ensure_ascii=False)
     if OG_SRC.exists():
         shutil.copyfile(OG_SRC, SITE / "og.jpg")
-    (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels,
+    (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels, "__DETAILS__": det_url,
                                                                          "__PICKS_LATEST__": _picks_latest()}))
     (SITE / "about.html").write_text(_fill(TEMPLATES / "about.html", cfg, _about_parts(rows, cfg)))
     issues_html, latest = _picks_parts(rows)
