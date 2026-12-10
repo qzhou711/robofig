@@ -135,21 +135,18 @@ def parse_hf(url: str) -> list[dict]:
 
 
 def parse_openalex(url: str) -> list[dict]:
-    """url 形如 openalex:2026：OpenAlex 里当年发表、标题/摘要含机器人关键词的论文，按被引数从高到低取前 600 篇候选。
+    """url 形如 openalex:2026：OpenAlex 里当年发表、标题/摘要含机器人关键词的论文，按被引数从高到低取前 1200 篇候选。
     只保留有 arXiv 版本的（PDF 从 arXiv 下载）；之后由模型复核（screen），再按 top 截取。"""
-    from .cites import API, API_KEY, UA
+    from .cites import _get
     year = url.removeprefix("openalex:")
     kw = ('robot|robots|robotic|robotics|manipulation|humanoid|embodied|locomotion|grasping|"vision-language-action"|'
           '"world model"|"world models"|"autonomous driving"|drone|UAV|navigation|teleoperation|"imitation learning"|"sim-to-real"')
     out, cursor = [], "*"
-    for _ in range(3):
+    for _ in range(6):
         params = {"filter": f"publication_year:{year},title_and_abstract.search:{kw}", "sort": "cited_by_count:desc",
                   "per-page": 200, "cursor": cursor,
                   "select": "id,display_name,cited_by_count,publication_date,authorships,locations,abstract_inverted_index"}
-        r = requests.get(API, params={**params, "api_key": API_KEY} if API_KEY else params, headers=UA, timeout=120)
-        if not r.ok:
-            raise SystemExit(f"[collect] OpenAlex error {r.status_code}: {r.text[:200]}")
-        j = r.json()
+        j = _get(params)
         for w in j["results"]:
             aid = ""
             for loc in w.get("locations") or []:

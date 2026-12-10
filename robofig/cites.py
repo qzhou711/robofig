@@ -29,9 +29,10 @@ MISS = META / "cites_miss.json"  # 标题搜索也没找到的：{"key/pid": "20
 API = "https://api.openalex.org/works"
 UA = {"User-Agent": "robofig-research/0.1"}
 BATCH = 50
-KEY_FILE = Path.home() / ".secrets" / "openalex.key"  # 免费 API key（每天 1 美元额度）；不在仓库里
-API_KEY = KEY_FILE.read_text().strip() if KEY_FILE.exists() else ""
-SEARCH_BUDGET = 800 if API_KEY else 60  # 标题搜索每次 0.001 美元；有 key 时每天约可搜 900 次，留点余量
+# 免费 API key（每个每天 1 美元额度）：~/.secrets/openalex*.key，不在仓库里；一个用完自动换下一个
+API_KEYS = [f.read_text().strip() for f in sorted((Path.home() / ".secrets").glob("openalex*.key"))]
+API_KEY = API_KEYS[0] if API_KEYS else ""
+SEARCH_BUDGET = 800 * len(API_KEYS) if API_KEYS else 60  # 标题搜索每次 0.001 美元；每个 key 每天约可搜 900 次，留点余量
 REFRESH_DAYS = 14
 MISS_DAYS = 60
 
@@ -58,9 +59,14 @@ def _doi(r: dict, p: dict) -> str | None:
 
 
 def _get(params: dict) -> dict:
+    global API_KEY
     for attempt in range(8):
         r = requests.get(API, params={**params, "api_key": API_KEY} if API_KEY else params, headers=UA, timeout=60)
         if r.status_code == 429:
+            if "Insufficient budget" in r.text and API_KEY in API_KEYS[:-1]:  # 换下一个 key
+                API_KEY = API_KEYS[API_KEYS.index(API_KEY) + 1]
+                print("[cites] switch to next OpenAlex key", flush=True)
+                continue
             if "Insufficient budget" in r.text or attempt == 7:
                 raise SystemExit(f"[cites] OpenAlex 今日免费额度用完：{r.text[:200]}")
             time.sleep(60)  # 短时限速（新 key 每 5 分钟最多花 0.1 美元）：等一分钟再试
