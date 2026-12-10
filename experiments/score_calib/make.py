@@ -1,8 +1,8 @@
 """打分校准：从已打分的图里挑 30 对，模型两两比较（换位两次），生成 /admin/compare 页给人选；
 人选完后用 eval 子命令算一致率。
 
-  python experiments/score_calib/make.py build      # 挑对 + 模型比较 + 生成页面
-  python experiments/score_calib/make.py eval "calib 1:A 2:B 3:= ..."
+  python experiments/score_calib/make.py build [轮次]          # 挑对 + 模型比较 + 生成页面（第 2 轮起避开之前用过的图）
+  python experiments/score_calib/make.py eval "calib 1:A ..." [轮次]   # 不给结果文本时读页面提交到服务器的最新一条
 """
 import html
 import json
@@ -16,7 +16,20 @@ sys.path.insert(0, str(ROOT))
 from robofig import score  # noqa: E402
 from robofig.common import FIGURES_INDEX, META, read_jsonl  # noqa: E402
 
-PAIRS = META / "calib_pairs.json"
+ROUND = int(sys.argv[2]) if sys.argv[1] == "build" and len(sys.argv) > 2 else \
+    int(sys.argv[3]) if sys.argv[1] == "eval" and len(sys.argv) > 3 else 1
+PAIRS = META / ("calib_pairs.json" if ROUND == 1 else f"calib_pairs_r{ROUND}.json")
+ANSWERS = META / "compare_answers.jsonl"
+
+
+def _used() -> set:
+    """之前各轮用过的图，新一轮避开。"""
+    used = set()
+    for f in META.glob("calib_pairs*.json"):
+        if f != PAIRS:
+            for x in json.loads(f.read_text()):
+                used |= {x["a"][1], x["b"][1]}
+    return used
 URL = "http://127.0.0.1:18080"
 
 
@@ -26,8 +39,10 @@ def build() -> None:
     rnd = random.Random(5)
     rnd.shuffle(sc)
     buckets = {"big": [], "mid": [], "small": []}  # 两张总分差距：大 ≥25 / 中 10–25 / 小 <10，各 10 对
-    used = set()
+    used = _used()
     for i, a in enumerate(sc):
+        if a["pid"] in used:
+            continue
         for b in sc[i + 1:]:
             if {a["pid"], b["pid"]} & used:
                 continue
@@ -70,16 +85,23 @@ section{{border:1px solid #ddd;border-radius:10px;padding:12px 14px;margin:18px 
 @media(max-width:760px){{.pair{{grid-template-columns:1fr}}}}img{{max-width:100%;display:block;border-radius:6px;border:1px solid #eee}}
 .t{{color:#666;font-size:13px;margin-top:4px}}.g{{color:#777;font-size:13px;margin-bottom:6px}}.opts{{margin-top:10px;font-size:16px}}.opts label{{margin-right:18px}}
 #out{{position:sticky;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 0;font-family:monospace;word-break:break-all}}</style>
-<h1>打分校准：哪张第一张图设计得更好？</h1>
+<h1>打分校准（第 {ROUND} 轮）：哪张第一张图设计得更好？</h1>
 <p>共 30 对。只看<b>设计</b>，不看研究本身。主要看：5 秒内能否看懂论文做了什么、会不会让你想读、视觉焦点是否清楚、制作是否讲究、缩小后是否看得清。
 拿不准就选"差不多"。点图可看原图。模型的判断没有放在页面上，免得影响你。</p>
-{''.join(cards)}<div id=out>（选完后这里出现汇总，复制发给我）</div>
-<script>function upd(){{const v=[...document.querySelectorAll('input:checked')].map(x=>x.name.slice(1)+':'+x.value);
-document.getElementById('out').textContent='calib '+v.join(' ')+'  ('+v.length+'/30)'}}</script>"""
+{''.join(cards)}<div id=out><span id=txt></span><br><button id=go disabled style="font-size:16px;padding:6px 18px;margin-top:6px">提交</button> <span id=msg>（选满 30 对后可提交；选择会自动保存在本浏览器，刷新不会丢）</span></div>
+<script>const KEY='calib-r{ROUND}';
+function upd(){{const v=[...document.querySelectorAll('input:checked')].map(x=>x.name.slice(1)+':'+x.value);
+localStorage.setItem(KEY,JSON.stringify(v));
+document.getElementById('txt').textContent='calib-r{ROUND} '+v.join(' ')+'  ('+v.length+'/30)';document.getElementById('go').disabled=v.length<30}}
+(JSON.parse(localStorage.getItem(KEY)||'[]')).forEach(s=>{{const[n,v]=s.split(':');const e=document.querySelector(`input[name="c${{n}}"][value="${{v}}"]`);if(e)e.checked=true}});upd();
+document.getElementById('go').onclick=async()=>{{const r=await fetch('/admin/compare/submit',{{method:'POST',body:document.getElementById('txt').textContent}});
+document.getElementById('msg').textContent=r.ok?'✅ 已提交，告诉 Claude 一声即可':'❌ 提交失败，请把上面这行复制发给 Claude'}};</script>"""
     (META / "compare.html").write_text(html_page)
 
 
 def evaluate(s: str) -> None:
+    if not s:
+        s = [json.loads(l) for l in ANSWERS.read_text().splitlines() if f"calib-r{ROUND} " in l][-1]["answer"]
     out = {p["n"]: p for p in json.loads(PAIRS.read_text())}
     human = {int(n): v for n, v in re.findall(r"(\d+):([AB=])", s)}
     agree = {"rubric": [0, 0], "pair": [0, 0]}
@@ -101,4 +123,4 @@ def evaluate(s: str) -> None:
 
 
 if __name__ == "__main__":
-    build() if sys.argv[1] == "build" else evaluate(sys.argv[2])
+    build() if sys.argv[1] == "build" else evaluate(sys.argv[2] if len(sys.argv) > 2 else "")

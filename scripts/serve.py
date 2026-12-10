@@ -248,6 +248,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         raw, _ = self._paths()
         if raw == "/admin/picks/api":
             return self._picks_api()
+        if raw == "/admin/compare/submit":  # 对比 / 校准页的选择结果，存到 data/meta/compare_answers.jsonl
+            if not self._password_ok():
+                return self._ask_password()
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                text = self.rfile.read(min(n, 8192)).decode()
+            except (ValueError, UnicodeDecodeError):
+                return self._json(400, {"error": "bad request"})
+            with open(ROOT / "data" / "meta" / "compare_answers.jsonl", "a") as fh:
+                fh.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "answer": text}, ensure_ascii=False) + "\n")
+            return self._json(200, {"ok": True})
         if raw != "/api/vote":
             return self.send_error(404)
         if not self.public and not self._password_ok():

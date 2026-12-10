@@ -19,9 +19,12 @@ from .common import DATA, FIGURES_INDEX, META, read_jsonl
 from .tag import _encode
 
 SCORES = META / "scores.jsonl"
-SCORE_VERSION = "s1"
+SCORE_VERSION = "s2"  # s1 → s2：加入"画面内容"维度，按 30 对人工校准调整权重
 
 DIMS = {
+    "substance": ("Visual substance", "Does it show real, concrete content of the work — robots, scenes, renders, results, data — rather than only abstract boxes, icons and text?",
+                  "1 = only abstract boxes, arrows, icons or text; 3 = some real imagery or results next to schematic parts; "
+                  "5 = rich, substantial real imagery and results that visibly demonstrate what the work achieves"),
     "clarity": ("Message clarity", "Within 5 seconds, can a reader tell what the paper does or shows?",
                 "1 = no clear point, the key idea cannot be found; 3 = the idea is there but takes effort to dig out; "
                 "5 = the core idea or effect is obvious at a glance"),
@@ -36,14 +39,15 @@ DIMS = {
                     "labels; 5 = little, large text and key details enlarged or zoomed in"),
     "appeal": ("Appeal & memorability", "Would it make a researcher want to read the paper? Is it memorable?",
                "1 = bland, interchangeable with many papers; 3 = pleasant but unremarkable; "
-               "5 = striking visuals or a clever way of showing the idea that sticks in memory"),
+               "5 = impressive, striking visuals (e.g. compelling real results) or a clever way of showing the idea that sticks in memory"),
 }
-WEIGHTS = {"clarity": 0.30, "appeal": 0.25, "hierarchy": 0.20, "craft": 0.15, "readability": 0.10}
+# 校准（2026-12-10，30 对）：人更偏好画面丰富、有真实图像和结果的图；单看"清晰"、"可读性"与人的选择几乎无关
+WEIGHTS = {"substance": 0.30, "appeal": 0.30, "craft": 0.20, "hierarchy": 0.10, "clarity": 0.10, "readability": 0.0}  # 可读性仍打分展示，但和人的选择反相关，不计入总分
 
 RUBRIC_PROMPT = """You are a strict senior reviewer of scientific figure design. Below is the FIRST figure (the "teaser") of a research paper.
 Paper title: {title}
 
-Rate the figure's design on five dimensions, 1–5 each. Be critical and use the full scale: a typical paper figure is a 3;
+Rate the figure's design on six dimensions, 1–5 each. Be critical and use the full scale: a typical paper figure is a 3;
 give 5 only to figures that would stand out among the best of a top venue, and 1–2 to figures with real problems.
 Judge the design, not the research.
 
@@ -77,7 +81,7 @@ PAIR_SCHEMA = {"type": "object", "properties": {"reason": {"type": "string", "ma
 
 def total(s: dict) -> float:
     """加权总分，1–5 分映射到 0–100。"""
-    return round((sum(WEIGHTS[k] * s[k] for k in DIMS) - 1) / 4 * 100, 1)
+    return round((sum(WEIGHTS[k] * s[k] for k in DIMS if k in s) - 1) / 4 * 100, 1)
 
 
 def _img(fig: dict) -> dict:
