@@ -146,7 +146,7 @@ const I18N = {
   desc:'Description',takeaways:'Design takeaways',caption:'Caption',copy:'Copy link',copied:'Link copied',vote_title:'Vote for this figure (click again to undo)',
   vote_fail:'Vote failed, please try again later',limited_fig:'Vote limit reached for this figure on your network',limited_day:'Daily vote limit reached',too_many:'Too fast, please slow down',
   footer:'Figures © their original authors / publishers, each linked to its paper, shown for academic reference only. Authors may request removal (see About). This site logs visitor IPs and votes for statistics.'}};
-let LANG = localStorage.getItem('lang') || ((navigator.language||'').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+let LANG=localStorage.getItem('lang')||(()=>{const c=(document.cookie.match(/(?:^|; )rf_cc=([A-Z]{2})/)||[])[1];return c?(['CN','HK','MO','TW'].includes(c)?'zh':'en'):((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en')})();
 const $=id=>document.getElementById(id), T=k=>I18N[LANG][k]||k, lab=k=>(LABELS[k]||{})[LANG]||k;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fid=d=>d.key+'/'+d.pid, BY_ID=Object.fromEntries(DATA.map((d,i)=>[fid(d),i]));

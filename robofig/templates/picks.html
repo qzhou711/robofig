@@ -37,7 +37,7 @@ html[lang=zh] .en, html[lang=en] .zh{display:none}
 __ISSUES__
 </div>
 <script>
-let LANG=localStorage.getItem('lang')||((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');
+let LANG=localStorage.getItem('lang')||(()=>{const c=(document.cookie.match(/(?:^|; )rf_cc=([A-Z]{2})/)||[])[1];return c?(['CN','HK','MO','TW'].includes(c)?'zh':'en'):((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en')})();
 const btn=document.getElementById('lang');
 function apply(){document.documentElement.lang=LANG;btn.textContent=LANG==='zh'?'EN':'中文'}
 btn.onclick=()=>{LANG=LANG==='zh'?'en':'zh';localStorage.setItem('lang',LANG);apply()};apply();

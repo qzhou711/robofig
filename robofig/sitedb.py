@@ -70,6 +70,15 @@ class SiteDB:
             self._geo_cache[ip] = (_name(d.get("country")), _name(subs[0]), _name(d.get("city")))
         return self._geo_cache[ip]
 
+    def country_code(self, ip: str) -> str:
+        """两位国家代码（如 CN、US），查不到返回空串。只在本地库里查。"""
+        if not self.geo:
+            return ""
+        try:
+            return ((self.geo.get(ip) or {}).get("country") or {}).get("iso_code", "") or ""
+        except ValueError:
+            return ""
+
     def visit(self, ip: str, path: str, ua: str) -> None:
         loc = self.locate(ip)
         with self.lock:

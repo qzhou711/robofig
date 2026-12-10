@@ -228,6 +228,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return False
         if raw in PAGE_PATHS:
             self.db.visit(self.ip, raw, self.headers.get("User-Agent", ""))
+            cc = self.db.country_code(self.ip)
+            if cc:  # 页面据此选默认语言（中国大陆 / 港澳台中文，其余英文）；用户手动切换后以其选择为准
+                self._cookies = getattr(self, "_cookies", []) + [f"rf_cc={cc}; Max-Age=86400; Path=/; Secure; SameSite=Lax"]
         if self._send_page(path + ("/" if raw.endswith("/") else "")):
             return False
         return True
