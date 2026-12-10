@@ -24,7 +24,7 @@ PROMPT_VERSION = "v2"
 MAX_SIDE = 768
 
 ROLES = {
-    "teaser_concept": "illustrates the core idea or motivating problem at a high level (e.g. a striking example or a before/after contrast); few technical details",
+    "teaser_concept": "a purely conceptual illustration of the core idea or motivating problem (e.g. one striking example, a cartoon, a before/after contrast) with almost no technical content; NOT for figures dominated by method stages, many result images, plots, robots/hardware or task suites — use the more specific role then",
     "pipeline_framework": "shows the method as stages/modules connected by arrows, from inputs to outputs",
     "architecture": "shows the internals of a neural network or model (layers, blocks, tokens, attention)",
     "results_showcase": "mainly displays many qualitative outputs/results of the method",
@@ -52,6 +52,17 @@ ELEMENTS = {
     "text_blocks": "substantial text such as prompts, instructions, equations",
 }
 
+ROLE_VERSION = "r3"
+ROLE_RULES = """How to decide the role: almost every first figure "introduces" the paper, so that alone does NOT make it a teaser.
+Ask what takes up most of the figure's area:
+  - boxes/modules connected by arrows -> pipeline_framework (or architecture if it is network internals)
+  - many output images/trajectories/scenes produced by the method -> results_showcase
+  - method vs. other methods side by side -> comparison_vs_baseline
+  - charts dominate -> performance_plot
+  - a set of tasks / environments / datasets / robots -> task_environment_overview
+  - a physical device or setup -> hardware_system
+Only if none of these dominates and the figure is mostly an illustrative concept, choose teaser_concept."""
+
 PROMPT = """You are an expert in scientific figure design. Below is the first figure of a research paper.
 Paper title: {title}
 Figure caption: {caption}
@@ -60,6 +71,7 @@ Answer in JSON.
 
 figure_role — the PRIMARY purpose of the figure. Choose carefully; many first figures are NOT teasers:
 {roles}
+{role_rules}
 secondary_role — another purpose it clearly also serves, or "none".
 
 layout — overall composition:
@@ -118,7 +130,7 @@ def _clean(tags: dict) -> dict:
 
 def tag_one(fig: dict, url: str) -> dict:
     prompt = PROMPT.format(title=fig["title"], caption=(fig.get("caption") or "")[:600],
-                           roles=_fmt(ROLES), layouts=_fmt(LAYOUTS), elements=_fmt(ELEMENTS))
+                           roles=_fmt(ROLES), role_rules=ROLE_RULES, layouts=_fmt(LAYOUTS), elements=_fmt(ELEMENTS))
     body = {
         "messages": [{"role": "user", "content": [
             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + _encode(DATA / fig["image"])}},
@@ -153,9 +165,77 @@ def run(keys: list[str] | None = None, limit: int | None = None, only: list[tupl
             if fails >= 3:  # 连续失败多半是模型服务挂了：退出，由 run_tagging.sh 重启服务后续跑
                 raise SystemExit("[tag] 3 consecutive failures, stopping")
             continue
-        row = dict(key=f["key"], pid=f["pid"], prompt_version=PROMPT_VERSION, model=model,
+        row = dict(key=f["key"], pid=f["pid"], prompt_version=PROMPT_VERSION, role_version=ROLE_VERSION, model=model,
                    secs=round(time.time() - t0, 1), **tags)
         with open(out, "a") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         print(f"  [{i}/{len(todo)}] {f['key']}/{f['pid']} {row['secs']}s "
               f"{tags['figure_role']} | {tags['layout']}", flush=True)
+
+
+ROLE_PROMPT = """You are an expert in scientific figure design. Below is the first figure of a research paper.
+Paper title: {title}
+Figure caption: {caption}
+
+Answer in JSON.
+figure_role — the PRIMARY purpose of the figure:
+{roles}
+{role_rules}
+secondary_role — another purpose it clearly also serves, or "none"."""
+
+ROLE_SCHEMA = {"type": "object", "properties": {k: SCHEMA["properties"][k] for k in ("figure_role", "secondary_role")},
+               "required": ["figure_role", "secondary_role"]}
+
+
+def role_one(fig: dict, url: str) -> dict:
+    prompt = ROLE_PROMPT.format(title=fig["title"], caption=(fig.get("caption") or "")[:600],
+                                roles=_fmt(ROLES), role_rules=ROLE_RULES)
+    body = {
+        "messages": [{"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + _encode(DATA / fig["image"])}},
+            {"type": "text", "text": prompt},
+        ]}],
+        "temperature": 0.1, "max_tokens": 60,
+        "response_format": {"type": "json_object", "schema": ROLE_SCHEMA},
+    }
+    r = requests.post(f"{url}/v1/chat/completions", json=body, timeout=600)
+    r.raise_for_status()
+    return _clean(json.loads(r.json()["choices"][0]["message"]["content"]) | {"visual_elements": [], "design_takeaways": []})
+
+
+def rerole(tags: Path, url: str, limit: int | None = None, dry: Path | None = None) -> None:
+    """只重判 figure_role / secondary_role（用当前 ROLE_VERSION 的定义），原地更新标签文件。
+    dry 给一个路径时只把结果写到那里，不改标签文件（用于抽样看分布）。"""
+    figs = {(f["key"], f["pid"]): f for f in read_jsonl(FIGURES_INDEX)}
+    rows = read_jsonl(tags)
+    todo = [i for i, t in enumerate(rows) if t.get("role_version") != ROLE_VERSION][:limit]
+    print(f"[rerole] {len(todo)} to re-judge -> {dry or tags}", flush=True)
+    fails = 0
+    for n, i in enumerate(todo, 1):
+        t = rows[i]
+        try:
+            res = role_one(figs[(t["key"], t["pid"])], url)
+            fails = 0
+        except Exception as e:  # noqa: BLE001
+            print(f"  fail {t['key']}/{t['pid']}: {str(e)[:120]}", flush=True)
+            fails += 1
+            if fails >= 3:
+                break
+            continue
+        print(f"  [{n}/{len(todo)}] {t['key']}/{t['pid']} {t['figure_role']} -> {res['figure_role']}", flush=True)
+        if dry:
+            with open(dry, "a") as fh:
+                fh.write(json.dumps(dict(key=t["key"], pid=t["pid"], old=t["figure_role"], old2=t["secondary_role"],
+                                         **{k: res[k] for k in ("figure_role", "secondary_role")})) + "\n")
+            continue
+        t.update(figure_role=res["figure_role"], secondary_role=res["secondary_role"], role_version=ROLE_VERSION)
+        if n % 50 == 0 or n == len(todo):  # 定期整文件重写，中断后可续跑
+            _rewrite(tags, rows)
+    if not dry:
+        _rewrite(tags, rows)
+
+
+def _rewrite(path: Path, rows: list[dict]) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    tmp.replace(path)

@@ -44,7 +44,7 @@ venues.yaml ─► collect ─► download ─► extract ─► thumbs ─► g
 | 4. Thumbnails | `robofig/thumbs.py` (WebP 480 / 720 / 1600 px) | `data/thumbs/` |
 | 5. Gallery | `robofig/gallery.py` + `robofig/templates/` | `site/index.html`, `site/about.html` |
 | Topics | `robofig/topics.py` (transparent regex rules) | `data/meta/topics.jsonl` |
-| Visual tags | `robofig/tag.py` (Qwen3-VL-4B via llama.cpp, JSON-schema constrained) | `data/meta/tags.jsonl` |
+| Visual tags | `robofig/tag.py` (Qwen4-35B-A3B on a local RTX 3090 via llama.cpp + reverse SSH tunnel, JSON-schema constrained; Qwen3-VL-4B on CPU as fallback) | `data/meta/tags.jsonl` |
 | Web server | `scripts/serve.py` (HTTPS, votes, visitor stats) + `robofig/sitedb.py` (SQLite) | `data/meta/site.db` |
 
 ### Figure extraction in short
@@ -80,7 +80,9 @@ Build [llama.cpp](https://github.com/ggml-org/llama.cpp) and download `Qwen3-VL-
 setsid -f bash scripts/run_tagging.sh 4B > logs/tagging.log 2>&1 < /dev/null   # resumable, auto-restarts the server
 ```
 
-On a 2-core ARM CPU this takes about 2 minutes per figure. Model selection notes are in
+On a 2-core ARM CPU this takes about 2 minutes per figure. The live tags come from Qwen4-35B-A3B on a local RTX 3090
+(≈5 s per figure), reached through a restricted reverse SSH tunnel — see `scripts/local/README.md` and
+`scripts/run_rerole_then_tag.sh` (`python -m robofig rerole` re-judges only the figure role). Model selection notes are in
 `experiments/vlm_bench/NOTES.md`.
 
 ### Hosting the site

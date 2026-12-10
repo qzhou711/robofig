@@ -274,6 +274,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     # ---------- /admin/picks：每周精选审核 ----------
     def _admin_get(self, raw: str) -> None:
         from robofig import picks
+        if raw.rstrip("/") == "/admin/compare":  # 标签对比页（临时生成在 data/meta/compare.html）
+            f = ROOT / "data" / "meta" / "compare.html"
+            return self._send(200, f.read_bytes(), "text/html; charset=utf-8") if f.exists() else self.send_error(404)
         if raw.rstrip("/") == "/admin/picks":
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             week = q.get("week", [picks.week_id()])[0]
