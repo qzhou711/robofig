@@ -18,7 +18,7 @@ from tqdm import tqdm
 from .common import (FIGURES_INDEX, figure_path, load_venues, papers_path,
                      pdf_path, read_jsonl, write_jsonl)
 
-MAX_PAGES = 4
+MAX_PAGES = 6
 GAP = 30          # pt，聚类时允许的最大垂直间隙
 LABEL_GAP = 6     # pt，短文本（图内标注）并入时允许的最大间隙
 MIN_SIDE = 3      # pt，忽略更细的绘图元素（分隔线等单独不算图形）
@@ -38,6 +38,16 @@ def find_caption(page: pymupdf.Page):
     for b in page.get_text("blocks"):
         if b[6] == 0 and CAPTION_RE.match(b[4]):
             return pymupdf.Rect(b[:4]), " ".join(b[4].split())
+    # 图注和图内文字被合并成一个文本块时，"Figure 1:" 出现在块中间某一行的开头：从那一行起算图注
+    for b in page.get_text("dict")["blocks"]:
+        lines = b.get("lines") or []
+        for i, ln in enumerate(lines):
+            if i and CAPTION_RE.match("".join(sp["text"] for sp in ln["spans"])):
+                rect = pymupdf.Rect(ln["bbox"])
+                for l2 in lines[i + 1:]:
+                    rect |= pymupdf.Rect(l2["bbox"])
+                text = " ".join("".join(sp["text"] for sp in l2["spans"]) for l2 in lines[i:])
+                return rect, " ".join(text.split())
     return None, None
 
 
