@@ -44,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from robofig.common import FIGURES_INDEX, read_jsonl  # noqa: E402
-from robofig.sitedb import SiteDB  # noqa: E402
+from robofig.sitedb import SiteDB, source  # noqa: E402
 
 AUTH_FILE = ROOT / "config" / "serve_auth.txt"
 TLS_DIR = ROOT / "config" / "serve_tls"
@@ -248,7 +248,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._json(200, {"counts": self.db.counts(), "mine": self.db.mine(self._voter())})
             return False
         if raw in ("/", "/site"):
-            self._send(302, b"", "text/plain", {"Location": "/site/"})
+            qs = urllib.parse.urlsplit(self.path).query  # 保留 ?ref=xxx，统计来源用
+            self._send(302, b"", "text/plain", {"Location": "/site/" + ("?" + qs if qs else "")})
             return False
         if not (path + "/").startswith(ALLOWED) or "/." in path:
             self.send_error(404)
@@ -256,7 +257,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self._over_daily_cap(path):
             return False
         if raw in PAGE_PATHS:
-            self.db.visit(self.ip, raw, self.headers.get("User-Agent", ""))
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            own = (self.headers.get("Host") or "").split(":")[0].lower()
+            src = source(q.get("ref", [""])[0], self.headers.get("Referer", ""), own)
+            self.db.visit(self.ip, raw, self.headers.get("User-Agent", ""), src)
             cc = self.db.country_code(self.ip)
             if cc:  # 页面据此选默认语言（中国大陆 / 港澳台中文，其余英文）；用户手动切换后以其选择为准
                 self._cookies = getattr(self, "_cookies", []) + [f"rf_cc={cc}; Max-Age=86400; Path=/; Secure; SameSite=Lax"]
@@ -414,6 +418,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         def loc(*parts):
             return e(" · ".join(p for p in parts if p) or "未知")
 
+        rows_src = "".join(f"<tr><td>{e(sname)}</td><td>{nw}</td><td>{u}</td><td>{u7}</td><td>{pv}</td></tr>"
+                           for sname, nw, u, u7, pv in self.db.sources(30))
         rows_c = "".join(f"<tr><td>{loc(c)}</td><td>{n}</td><td>{v}</td></tr>" for c, n, v in s["countries"])
         rows_city = "".join(f"<tr><td>{loc(c, r, ci)}</td><td>{n}</td><td>{v}</td></tr>"
                             for c, r, ci, n, v in s["cities"])
@@ -449,6 +455,9 @@ details{{margin:6px 0 24px}}img{{width:160px}}.ua{{color:#777;font-size:12px;max
 <svg id="dchart" role="img" aria-label="每日独立访客柱状图"></svg><div id="tip"></div></div>
 <p><small>按北京时间分天；已排除爬虫、脚本和无头浏览器；独立访客按 IP 计。最近 90 天。</small></p>
 <details><summary>查看每日数据表</summary><table><tr><th>日期</th><th>独立访客</th><th>新访客</th><th>中国访客</th><th>打开次数</th></tr>{rows_d}</table></details>
+<h2>来源渠道（近 30 天）</h2><table><tr><th>来源</th><th>带来的新访客</th><th>独立访客</th><th>近 7 天独立访客</th><th>打开次数</th></tr>{rows_src}</table>
+<p><small>发到各平台的链接请带上 <code>?ref=渠道名</code>，例如 <code>https://fig.leanrobo.com/?ref=xhs</code>、<code>?ref=wechat</code>、<code>?ref=x</code>（微信、小红书 App 内打开通常不带来源信息）。
+没带 ref 时按来源网站域名归类；direct = 直接输入网址或 App 内打开；unknown = 统计上线前的旧记录。已排除爬虫和站内跳转。</small></p>
 <h2>按国家 / 地区</h2><table><tr><th>国家 / 地区</th><th>独立 IP</th><th>打开次数</th></tr>{rows_c}</table>
 <h2>按城市（前 50）</h2><table><tr><th>城市</th><th>独立 IP</th><th>打开次数</th></tr>{rows_city}</table>
 <h2>最受欢迎的图（前 50）</h2><table><tr><th>票数</th><th>图</th><th>论文</th></tr>{rows_top}</table>

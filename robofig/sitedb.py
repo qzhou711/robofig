@@ -1,7 +1,7 @@
 """浏览站的访客记录与投票。
 
 存储：data/meta/site.db（SQLite）
-  visits(ts, ip, country, region, city, path, ua)   每次打开浏览页记一条
+  visits(ts, ip, country, region, city, path, ua, src)   每次打开浏览页记一条；src = 来源渠道（见 source()）
   votes(fig, voter, ip, ts)  主键 (fig, voter)：voter 是浏览器 Cookie 里的随机 id
 投票规则（防刷又不误伤共用 IP 的实验室 / 校园网）：
   - 同一浏览器对同一张图最多一票，再点一次取消；
@@ -40,6 +40,8 @@ class SiteDB:
                                               path TEXT, ua TEXT);
             CREATE INDEX IF NOT EXISTS visits_ts ON visits(ts);
         """)
+        if "src" not in [r[1] for r in self.conn.execute("PRAGMA table_info(visits)")]:
+            self.conn.execute("ALTER TABLE visits ADD COLUMN src TEXT")
         cols = [r[1] for r in self.conn.execute("PRAGMA table_info(votes)")]
         if cols and "voter" not in cols:  # 旧版按 IP 计票：迁移，voter 记为 ip:<IP>
             self.conn.executescript("""
@@ -79,11 +81,11 @@ class SiteDB:
         except ValueError:
             return ""
 
-    def visit(self, ip: str, path: str, ua: str) -> None:
+    def visit(self, ip: str, path: str, ua: str, src: str = "") -> None:
         loc = self.locate(ip)
         with self.lock:
-            self.conn.execute("INSERT INTO visits VALUES (?,?,?,?,?,?,?)",
-                              (time.time(), ip, *loc, path[:200], ua[:300]))
+            self.conn.execute("INSERT INTO visits VALUES (?,?,?,?,?,?,?,?)",
+                              (time.time(), ip, *loc, path[:200], ua[:300], src[:40]))
             self.conn.commit()
 
     def counts(self) -> dict[str, int]:
@@ -110,6 +112,22 @@ class SiteDB:
             self.conn.commit()
             n = q("SELECT COUNT(*) FROM votes WHERE fig=?", fig)
         return voted, n, err
+
+    def sources(self, days: int = 30) -> list[tuple]:
+        """[(来源, 带来的新访客, 独立访客, 近 7 天独立访客, 打开次数)]，排除爬虫和站内跳转。
+        新访客：这个 IP 第一次出现时的来源（首次触达），用来比较各渠道拉新的效果。"""
+        human = " AND ".join("lower(coalesce(ua,'')) NOT LIKE ?" for _ in self.BOT_UA)
+        args = [f"%{w}%" for w in self.BOT_UA]
+        t0, t7 = time.time() - days * 86400, time.time() - 7 * 86400
+        sql = f"""
+            WITH h AS (SELECT ts, ip, coalesce(nullif(src, ''), 'unknown') AS s FROM visits WHERE {human}),
+                 first AS (SELECT ip, s FROM h WHERE ts = (SELECT MIN(ts) FROM h h2 WHERE h2.ip = h.ip))
+            SELECT h.s, (SELECT COUNT(DISTINCT ip) FROM first f WHERE f.s = h.s AND f.ip IN
+                           (SELECT ip FROM h WHERE ts > {t0} GROUP BY ip HAVING MIN(ts) > {t0})),
+                   COUNT(DISTINCT h.ip), COUNT(DISTINCT CASE WHEN h.ts > {t7} THEN h.ip END), COUNT(*)
+            FROM h WHERE h.ts > {t0} AND h.s != 'internal' GROUP BY h.s ORDER BY 2 DESC, 3 DESC"""
+        with self.lock:
+            return self.conn.execute(sql, args).fetchall()
 
     BOT_UA = ("bot", "spider", "crawl", "headless", "python", "curl", "wget", "go-http", "scan", "preview")
     TZ_OFFSET = 8 * 3600  # 按北京时间切分"天"
@@ -159,3 +177,29 @@ class SiteDB:
                               "FROM visits GROUP BY ip ORDER BY MAX(ts) DESC LIMIT 200"),
                 "top": q("SELECT fig, COUNT(*) FROM votes GROUP BY fig ORDER BY 2 DESC LIMIT 50"),
             }
+
+
+# 来源渠道：优先用链接里的 ?ref=xxx（微信、小红书等 App 内打开通常没有 Referer），其次按 Referer 的域名归类
+REF_HOSTS = [("x", ("t.co", "x.com", "twitter.com")), ("xhs", ("xiaohongshu.com", "xhslink.com")),
+             ("wechat", ("weixin.qq.com", "wx.qq.com")), ("zhihu", ("zhihu.com",)), ("github", ("github.com",)),
+             ("reddit", ("reddit.com",)), ("hn", ("news.ycombinator.com",)), ("linkedin", ("linkedin.com", "lnkd.in")),
+             ("bsky", ("bsky.app",)), ("bilibili", ("bilibili.com", "b23.tv")), ("weibo", ("weibo.com", "weibo.cn")),
+             ("google", ("google.",)), ("bing", ("bing.com",)), ("baidu", ("baidu.com",)), ("duckduckgo", ("duckduckgo.com",))]
+
+
+def source(ref_param: str, referer: str, own_host: str) -> str:
+    import re
+    from urllib.parse import urlsplit
+    r = (ref_param or "").strip().lower()
+    if re.fullmatch(r"[a-z0-9_.-]{1,30}", r):
+        return r
+    host = (urlsplit(referer).hostname or "").lower() if referer else ""
+    if not host:
+        return "direct"
+    if own_host and (host == own_host or host.endswith("." + own_host)):
+        return "internal"
+    for name, pats in REF_HOSTS:
+        if any(host == p or host.endswith("." + p) or (p.endswith(".") and (host.startswith(p) or ("." + p) in host))
+               for p in pats):
+            return name
+    return host[:40]

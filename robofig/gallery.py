@@ -140,6 +140,9 @@ def _head(cfg: dict) -> str:
         out += [f'<meta property="og:url" content="{e(url)}/site/">',
                 f'<meta property="og:image" content="{e(url)}/site/og.jpg">',
                 '<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">']
+    # ?ref=xxx 只用于统计来源（服务器已记录）：从地址栏去掉，免得访客转发时把来源带过去
+    out.append("<script>if(/[?&]ref=/.test(location.search)){const u=new URL(location.href);u.searchParams.delete('ref');"
+               "history.replaceState(null,'',u.pathname+u.search+u.hash)}</script>")
     if cfg.get("repo_url"):
         out += [f"<style>{STAR_CSS}</style>",
                 STAR_JS.replace("__REPO_PATH__", e(cfg["repo_url"].rstrip("/").split("github.com/")[-1]))]
