@@ -173,15 +173,18 @@ def _about_parts(rows: list[dict], cfg: dict) -> dict:
     yrs = lambda ys: f"{min(ys)}–{max(ys)}" if len(ys) > 1 else f"{min(ys)}"  # noqa: E731
     robo = [v for v in ("CoRL", "RSS") if v in groups]
     gfx = [v for v in ("SIGGRAPH",) if v in groups]
-    ml = sorted(v for v in groups if v not in robo + gfx)
+    top = [v for v in ("Top-cited",) if v in groups]
+    ml = sorted(v for v in groups if v not in robo + gfx + top)
     n_ml = sum(groups[v][0] for v in ml)
     ml_years = set().union(*(groups[v][1] for v in ml)) if ml else set()
     zh_parts = [f"{v} {yrs(groups[v][1])}（{groups[v][0]} 张）" for v in robo]
     zh_parts += [f"SIGGRAPH / SIGGRAPH Asia {yrs(groups['SIGGRAPH'][1])}（{groups['SIGGRAPH'][0]} 张）"] if gfx else []
-    zh_parts += [f"{'、'.join(ml)} {yrs(ml_years)} 中的机器人相关论文（{n_ml} 张）"] if ml else []
+    zh_parts += [f"{'、'.join(ml)} {yrs(ml_years)} 中的机器人与具身智能论文（{n_ml} 张）"] if ml else []
+    zh_parts += [f"{yrs(groups['Top-cited'][1])} 年被引最多的机器人论文（{groups['Top-cited'][0]} 张）"] if top else []
     en_parts = [f"{v} {yrs(groups[v][1])} ({groups[v][0]})" for v in robo]
     en_parts += [f"SIGGRAPH / SIGGRAPH Asia {yrs(groups['SIGGRAPH'][1])} ({groups['SIGGRAPH'][0]})"] if gfx else []
-    en_parts += [f"robotics papers from {', '.join(ml)} {yrs(ml_years)} ({n_ml})"] if ml else []
+    en_parts += [f"robotics & embodied-AI papers from {', '.join(ml)} {yrs(ml_years)} ({n_ml})"] if ml else []
+    en_parts += [f"the most-cited robotics papers of {yrs(groups['Top-cited'][1])} ({groups['Top-cited'][0]})"] if top else []
     stats_zh = f"<p>目前共收录 <b>{len(rows)}</b> 张主图：{'，'.join(zh_parts)}。持续扩充中。</p>"
     stats_en = f"<p><b>{len(rows)}</b> teaser figures so far: {'; '.join(en_parts)}. More are being added.</p>"
     issue = f'<a href="{repo}/issues" target="_blank" rel="noopener">GitHub Issues</a>' if repo else ""
