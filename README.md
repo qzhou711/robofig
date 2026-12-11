@@ -15,6 +15,7 @@ as a reference pool for AI-assisted figure generation.
   pipeline, architecture, results…), layout, visual elements and background
 - Per figure: a description, **design takeaways** and a **six-dimension design score**, written by a local
   vision-language model; citation counts from [OpenAlex](https://openalex.org)
+- **Open metadata**: all tags, scores and citation counts as a [downloadable dataset](docs/dataset.md) (CC BY 4.0, no images)
 - **Weekly picks**, bookmarks (☆), votes (♥), shareable links, Chinese / English UI (default chosen by visitor region)
 
 > Figures are copyrighted by their authors / publishers. This repository contains **code only**: no PDFs and no
@@ -68,6 +69,7 @@ venues.yaml ─► collect ─► download ─► extract ─► thumbs ──�
 | Design score | `robofig/score.py` (rubric, weights calibrated on human pairwise picks) | `data/meta/scores.jsonl` |
 | Chinese text | `robofig/translate.py` | `data/meta/tags_zh.jsonl` |
 | Citations | `robofig/cites.py` (OpenAlex: DOI batches, then title search) | `data/meta/cites.json` |
+| Metadata export | `robofig/export.py` (no images; see [docs/dataset.md](docs/dataset.md)) | `data/export/` |
 | Weekly picks | `robofig/picks.py` (AI shortlist → admin review at `/admin/picks`) | `data/picks/` |
 | Gallery | `robofig/gallery.py` + `robofig/templates/` | `site/index.html`, `about.html`, `picks.html` |
 | Web server | `scripts/serve.py` + `robofig/sitedb.py` (SQLite) | `data/meta/site.db` |
@@ -137,6 +139,10 @@ vote statistics. See [docs/deploy.md](docs/deploy.md).
 - [ ] ICRA / IROS
 - [ ] "Similar figures" via image embeddings
 - [ ] Submit your own paper
+
+**Is your paper on RoboFig?** Open its figure on the site and click **Badge** to copy a
+[![Featured on RoboFig](https://fig.leanrobo.com/site/badge.svg)](https://fig.leanrobo.com/site/?ref=badge) badge for your
+project page or README.
 
 Suggestions and paper requests are welcome in [issues](../../issues). If you find RoboFig useful, a ★ helps others find it.
 

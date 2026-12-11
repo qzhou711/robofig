@@ -3,6 +3,7 @@
 步骤：collect -> download -> extract -> thumbs -> gallery，或 all 依次执行；qa 生成质检缩略图；
 topics 用文字判断研究主题；tag 用本地视觉模型看图打标签（需先启动模型服务）。
 picks propose|publish 每周精选（见 robofig/picks.py）；translate 把描述 / 设计要点翻成中文（--out 指定标签文件）。
+export 导出公开元数据数据集（不含图片）-> data/export/。
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ def main() -> None:
         from . import picks
         return picks.run(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="robofig")
-    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "score", "cites", "all"])
+    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "score", "cites", "export", "all"])
     ap.add_argument("--keys", nargs="*", help="只处理这些会议（config/venues.yaml 的 key）")
     ap.add_argument("--limit", type=int, help="每个会议只处理前 N 篇（调试用）")
     ap.add_argument("--force", action="store_true", help="extract 时忽略缓存重新抽取")
@@ -67,6 +68,9 @@ def main() -> None:
         if not url:
             raise SystemExit("[score] 3090 模型服务不在线")
         score.run(url, a.limit, a.sample or None)
+    if a.step == "export":
+        from . import export
+        return export.run()
     if a.step == "cites":
         from . import cites
         cites.run()

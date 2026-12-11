@@ -149,6 +149,21 @@ def _head(cfg: dict) -> str:
     return "\n".join(out)
 
 
+# 作者徽章（详情页"作者徽章"按钮复制的 Markdown 引用它）：shields 风格，20px 高
+BADGE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="164" height="20" role="img" aria-label="Featured on RoboFig">
+<title>Featured on RoboFig</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7bf0"/><stop offset=".55" stop-color="#a24bdf"/><stop offset="1" stop-color="#f2704a"/></linearGradient>
+<linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
+<clipPath id="r"><rect width="164" height="20" rx="3"/></clipPath></defs>
+<g clip-path="url(#r)"><rect width="100" height="20" fill="#555"/><rect x="100" width="64" height="20" fill="url(#g)"/><rect width="164" height="20" fill="url(#s)"/></g>
+<g transform="translate(5 3) scale(.21875)"><rect width="64" height="64" rx="14" fill="url(#g)"/>
+<g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 50h18M25 50V41L33 27L46 31M44 25.5l5 4.5-3 6"/></g>
+<circle cx="25" cy="41" r="3.6" fill="#fff"/><circle cx="33" cy="27" r="3.6" fill="#fff"/></g>
+<g fill="#fff" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" text-rendering="geometricPrecision">
+<text x="24" y="15" fill="#010101" fill-opacity=".3" textLength="70">Featured on</text><text x="24" y="14" textLength="70">Featured on</text>
+<text x="107" y="15" fill="#010101" fill-opacity=".3" textLength="50" font-weight="bold">RoboFig</text><text x="107" y="14" textLength="50" font-weight="bold">RoboFig</text></g></svg>
+"""
+
 def _fill(tmpl: Path, cfg: dict, extra: dict) -> str:
     e = html.escape
     name, repo = e(cfg.get("name") or "RoboFig"), e(cfg.get("repo_url") or "")
@@ -299,6 +314,7 @@ def run() -> None:
     labels = json.dumps(LABELS, ensure_ascii=False)
     if OG_SRC.exists():
         shutil.copyfile(OG_SRC, SITE / "og.jpg")
+    (SITE / "badge.svg").write_text(BADGE_SVG)
     (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels, "__DETAILS__": det_url,
                                                                          "__PICKS_LATEST__": _picks_latest()}))
     (SITE / "about.html").write_text(_fill(TEMPLATES / "about.html", cfg, _about_parts(rows, cfg)))

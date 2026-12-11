@@ -11,6 +11,7 @@
 - **排序**：引用最多、年均引用最多、设计推荐、按会议、票数最多
 - **筛选**：研究主题（操作、人形、VLA、世界模型、⚡效率…）、图的作用（概念、Pipeline、网络结构、结果展示…）、版式、视觉元素、底色
 - 每张图有本地视觉模型写的描述、**设计要点**和**六维设计评分**；引用数来自 [OpenAlex](https://openalex.org)
+- **公开元数据**：全部标签、评分、引用数可作为[数据集下载](docs/dataset.md)（CC BY 4.0，不含图片）
 - **每周精选**、收藏（☆）、投票（♥）、可分享链接、中英文切换（按访客所在地区自动选默认语言）
 
 > 图片版权归原论文作者 / 出版方。本仓库**只包含代码**，不含 PDF 和图片。作者如需从网站移除图片，请[提 Issue](../../issues)。
@@ -59,6 +60,7 @@ robofig/
 │   ├── score.py            #    六维设计评分      -> data/meta/scores.jsonl
 │   ├── translate.py        #    描述与设计要点翻成中文 -> data/meta/tags_zh.jsonl
 │   ├── cites.py            #    引用数（OpenAlex） -> data/meta/cites.json
+│   ├── export.py           #    导出公开元数据数据集（不含图片）-> data/export/
 │   ├── picks.py            #    每周精选（AI 初选 → 管理员审核） -> data/picks/
 │   ├── sitedb.py           #    访客记录、投票、IP 地区 -> data/meta/site.db
 │   ├── qa.py               #    质检缩略图        -> site/qa/<key>_<n>.jpg
@@ -138,6 +140,9 @@ bash scripts/update_geoip.sh         # 更新 IP 地理位置库（DB-IP Lite，
 - [ ] ICRA / IROS
 - [ ] 基于图像向量的"相似主图"
 - [ ] 作者自助提交论文
+
+**你的论文被收录了吗？** 在网站上打开对应的图，点 **作者徽章** 即可复制
+[![Featured on RoboFig](https://fig.leanrobo.com/site/badge.svg)](https://fig.leanrobo.com/site/?ref=badge) 徽章，放进项目主页或 README。
 
 欢迎在 [Issues](../../issues) 推荐论文或提建议。觉得有用的话，点个 ★ 能让更多人看到。
 
