@@ -52,11 +52,29 @@ def paper_text(key: str, pid: str) -> str:
     return t[:MAX_CHARS]
 
 
+def _nums(s: str) -> set[str]:
+    return set(re.findall(r"\d+(?:\.\d+)?", s.replace(",", "")))
+
+
 def summarize(f: dict, url: str) -> dict:
+    """生成一次；英文里出现原文没有的数字（模型凭记忆补的）就重写一次，仍有则保留并标记 unchecked_numbers。"""
+    text = paper_text(f["key"], f["pid"])
+    src = _nums(text + " " + f["title"] + " " + (f.get("caption") or ""))
+    out = {}
+    for attempt in range(2):
+        out = _ask(f, text, url, temperature=0.2 if attempt == 0 else 0.0)
+        bad = _nums(" ".join(out[k] for k in ("problem", "idea", "result"))) - src
+        if not bad:
+            return out
+    out["unchecked_numbers"] = sorted(bad)
+    return out
+
+
+def _ask(f: dict, text: str, url: str, temperature: float) -> dict:
     schema = {"type": "object", "properties": {k: {"type": "string", "maxLength": 300} for k in FIELDS}, "required": FIELDS}
     body = {"messages": [{"role": "user", "content": PROMPT.format(
-                title=f["title"], caption=(f.get("caption") or "")[:600], text=paper_text(f["key"], f["pid"]))}],
-            "temperature": 0.2, "max_tokens": 900, "response_format": {"type": "json_object", "schema": schema}}
+                title=f["title"], caption=(f.get("caption") or "")[:600], text=text)}],
+            "temperature": temperature, "max_tokens": 900, "response_format": {"type": "json_object", "schema": schema}}
     r = requests.post(f"{url}/v1/chat/completions", json=body, timeout=900)
     r.raise_for_status()
     j = json.loads(r.json()["choices"][0]["message"]["content"])
