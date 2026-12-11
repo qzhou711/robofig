@@ -55,7 +55,7 @@ def main() -> None:
         translate.run(Path(a.out) if a.out else translate.META / "tags.jsonl", a.limit, a.url or None)
     if a.step == "summary":
         from . import summary
-        summary.run(a.limit, a.url or None)
+        summary.run(a.limit, a.url or None, redo_flagged=bool(__import__('os').environ.get('REDO_FLAGGED')))
     if a.step == "rerole":
         from pathlib import Path
         from .common import META, llm_base

@@ -53,6 +53,7 @@ def paper_text(key: str, pid: str) -> str:
 
 
 def _nums(s: str) -> set[str]:
+    s = re.sub(r"(?<=\d)[,\s\u2009\u202f]+(?=\d{3}\b)", "", s)  # 580, 000 / 54 000 -> 580000
     return set(re.findall(r"\d+(?:\.\d+)?", s.replace(",", "")))
 
 
@@ -60,9 +61,10 @@ def summarize(f: dict, url: str) -> dict:
     """生成一次；英文里出现原文没有的数字（模型凭记忆补的）就重写一次，仍有则保留并标记 unchecked_numbers。"""
     text = paper_text(f["key"], f["pid"])
     src = _nums(text + " " + f["title"] + " " + (f.get("caption") or ""))
-    out = {}
-    for attempt in range(2):
-        out = _ask(f, text, url, temperature=0.2 if attempt == 0 else 0.0)
+    out, bad = {}, set()
+    for attempt in range(3):
+        avoid = f"\n\nThese numbers do NOT appear in the paper text, so do not use them: {', '.join(sorted(bad))}." if bad else ""
+        out = _ask(f, text, url, temperature=0.2 if attempt == 0 else 0.0, extra=avoid)
         bad = _nums(" ".join(out[k] for k in ("problem", "idea", "result"))) - src
         if not bad:
             return out
@@ -70,10 +72,10 @@ def summarize(f: dict, url: str) -> dict:
     return out
 
 
-def _ask(f: dict, text: str, url: str, temperature: float) -> dict:
+def _ask(f: dict, text: str, url: str, temperature: float, extra: str = "") -> dict:
     schema = {"type": "object", "properties": {k: {"type": "string", "maxLength": 300} for k in FIELDS}, "required": FIELDS}
     body = {"messages": [{"role": "user", "content": PROMPT.format(
-                title=f["title"], caption=(f.get("caption") or "")[:600], text=text)}],
+                title=f["title"], caption=(f.get("caption") or "")[:600], text=text) + extra}],
             "temperature": temperature, "max_tokens": 900, "response_format": {"type": "json_object", "schema": schema}}
     r = requests.post(f"{url}/v1/chat/completions", json=body, timeout=900)
     r.raise_for_status()
@@ -81,7 +83,7 @@ def _ask(f: dict, text: str, url: str, temperature: float) -> dict:
     return {k: " ".join(j[k].split()) for k in FIELDS}
 
 
-def run(limit: int | None = None, url: str | None = None, workers: int = 2) -> None:
+def run(limit: int | None = None, url: str | None = None, workers: int = 2, redo_flagged: bool = False) -> None:
     import fcntl
     lock = open(META / ".summary.lock", "w")
     try:
@@ -92,7 +94,8 @@ def run(limit: int | None = None, url: str | None = None, workers: int = 2) -> N
     url = url or llm_base(gpu_only=True)
     if not url:
         raise SystemExit("[summary] 3090 模型服务不在线")
-    have = {(r["key"], r["pid"]) for r in read_jsonl(OUT) if r.get("v") == PROMPT_VERSION}
+    latest = {(r["key"], r["pid"]): r for r in read_jsonl(OUT) if r.get("v") == PROMPT_VERSION}
+    have = {k for k, r in latest.items() if not (redo_flagged and r.get("unchecked_numbers"))}
     seen, todo = set(), []
     for f in read_jsonl(FIGURES_INDEX):
         k = (f["key"], f["pid"])
