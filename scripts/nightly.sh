@@ -20,25 +20,47 @@ $PY -m robofig cites || echo "!! cites failed"
 
 gpu_up() { curl -sf -m 3 "$GPU/health" >/dev/null; }
 
-NEW=$($PY - <<'E'
-import os
+# 选今晚要抓的会议：还没收集过的会议里，失败次数最少、最久没试过的那个。
+# 失败（报错或 0 篇）记到 logs/nightly_venues.json；失败过的会议至少隔 7 天再试，
+# 所以一个一直失败的会议（比如还没公开的 ICLR 2027）不会挡住后面的会议。
+STATE=logs/nightly_venues.json
+NEW=$($PY - "$STATE" <<'E2'
+import json, os, sys, time
 from robofig.common import load_venues, META
-have = {f[:-6] for f in os.listdir(META / "papers")}
-todo = [k for k in load_venues() if k not in have]
-print(todo[0] if todo else "")
-E
+st = json.load(open(sys.argv[1])) if os.path.exists(sys.argv[1]) else {}
+have = {f[:-6] for f in os.listdir(META / "papers")
+        if os.path.getsize(META / "papers" / f) > 0}
+now = time.time()
+todo = [(st.get(k, {}).get("fails", 0), i, k) for i, k in enumerate(load_venues())
+        if k not in have and now - st.get(k, {}).get("last", 0) > 7 * 86400]
+print(min(todo)[2] if todo else "")
+E2
 )
+mark() {  # mark <venue> ok|fail
+  $PY - "$STATE" "$1" "$2" <<'E2'
+import json, os, sys, time
+p, k, r = sys.argv[1:]
+st = json.load(open(p)) if os.path.exists(p) else {}
+if r == "ok": st.pop(k, None)
+else: st[k] = {"fails": st.get(k, {}).get("fails", 0) + 1, "last": time.time()}
+json.dump(st, open(p, "w"), indent=1)
+E2
+}
 if [ -n "$NEW" ]; then
   step "crawl $NEW"
-  if $PY -m robofig collect --keys "$NEW"; then
+  F=data/meta/papers/$NEW.jsonl
+  if $PY -m robofig collect --keys "$NEW" && [ -s "$F" ]; then
+    mark "$NEW" ok
     for s in download extract thumbs topics; do
       step "$s $NEW"; $PY -m robofig $s --keys "$NEW" || echo "!! $s $NEW failed"
     done
   else
-    echo "!! collect $NEW failed (ML venues need the 3090 for screening; retry tomorrow)"
+    [ -e "$F" ] && [ ! -s "$F" ] && rm -f "$F"   # 0 篇不算收集完成
+    mark "$NEW" fail
+    echo "!! collect $NEW failed or found 0 papers; retry in 7 days, other venues go first"
   fi
 else
-  echo "   no new venue in config/venues.yaml"
+  echo "   no new venue to crawl (all collected, or failed ones waiting 7 days)"
 fi
 
 if gpu_up; then
