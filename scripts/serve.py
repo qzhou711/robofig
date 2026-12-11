@@ -2,6 +2,7 @@
 
 开放内容：
     /site/  /data/figures/  /data/thumbs/   浏览页与图片（--public 时无需密码）
+    /api/stars  GET   GitHub Star 数（服务器缓存 5 分钟）
     /api/votes  GET   各图票数 + 当前 IP 投过的图
     /api/vote   POST  {"fig": "<key>/<pid>"}  投票 / 取消（规则见 robofig/sitedb.py）
     /admin/           访客与投票统计（始终需要密码）
@@ -34,6 +35,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import urllib.request
 import zipfile
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -79,6 +81,30 @@ def ensure_cert() -> tuple[Path, Path]:
                        check=True, capture_output=True)
         key.chmod(0o600)
     return crt, key
+
+
+
+# GitHub Star 数：服务器统一去 GitHub 取、缓存 5 分钟，页面只请求本站 /api/stars
+# （国内浏览器直连 api.github.com 常失败；未登录 API 每 IP 每小时只有 60 次）
+_STARS = {"t": 0.0, "n": None}
+_STARS_LOCK = threading.Lock()
+
+
+def github_stars():
+    with _STARS_LOCK:
+        if time.time() - _STARS["t"] < 300:
+            return _STARS["n"]
+        _STARS["t"] = time.time()  # 失败也等 5 分钟再试，避免打爆 GitHub
+        try:
+            cfg = (ROOT / "config/site.yaml").read_text()
+            m = re.search(r'repo_url:\s*"?https://github\.com/([\w.-]+/[\w.-]+?)/?"?\s*$', cfg, re.M)
+            req = urllib.request.Request(f"https://api.github.com/repos/{m.group(1)}",
+                                         headers={"User-Agent": "robofig-site", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                _STARS["n"] = json.load(r)["stargazers_count"]
+        except Exception as ex:
+            print(f"[stars] {type(ex).__name__}: {ex}", file=sys.stderr)
+        return _STARS["n"]
 
 
 class Figures:
@@ -214,6 +240,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return False
         if not self.public and not self._password_ok():
             self._ask_password()
+            return False
+        if raw == "/api/stars":
+            self._json(200, {"stars": github_stars()})
             return False
         if raw == "/api/votes":
             self._json(200, {"counts": self.db.counts(), "mine": self.db.mine(self._voter())})

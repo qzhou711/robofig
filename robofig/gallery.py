@@ -117,11 +117,13 @@ STAR_CSS = (".star{display:inline-flex;align-items:center;gap:6px;padding:3px 10
             "background:#fff;color:#1c1c1c!important;text-decoration:none!important;font-size:13px;font-weight:600;line-height:20px}"
             ".star:hover{border-color:#e3b341;background:#fffbea}.star svg{width:15px;height:15px}"
             ".star b{font-weight:600;padding-left:7px;border-left:1px solid #e3e3de;color:#555}")
+# 先显示上次的数字，再向本站 /api/stars 要最新值（服务器缓存 5 分钟）；本站接口不可用时再直连 GitHub
 STAR_JS = """<script>addEventListener('DOMContentLoaded',()=>{const els=document.querySelectorAll('.star b');if(!els.length)return;
 const show=n=>els.forEach(e=>{e.textContent=n>=1000?(n/1000).toFixed(1)+'k':n;e.hidden=false});
-const c=JSON.parse(localStorage.getItem('gh_stars')||'null');if(c&&Date.now()-c.t<36e5)return show(c.n);
-fetch('https://api.github.com/repos/__REPO_PATH__').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.stargazers_count!=null){
-localStorage.setItem('gh_stars',JSON.stringify({t:Date.now(),n:j.stargazers_count}));show(j.stargazers_count)}}).catch(()=>{})})</script>"""
+const c=JSON.parse(localStorage.getItem('gh_stars')||'null');if(c)show(c.n);
+const save=n=>{if(n!=null){localStorage.setItem('gh_stars',JSON.stringify({t:Date.now(),n}));show(n)}};
+fetch('/api/stars',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(j.stars==null)throw 0;save(j.stars)})
+.catch(()=>fetch('https://api.github.com/repos/__REPO_PATH__').then(r=>r.ok?r.json():null).then(j=>save(j&&j.stargazers_count)).catch(()=>{}))})</script>"""
 OG_SRC = ROOT / "docs" / "images" / "social-preview.jpg"
 
 
