@@ -26,7 +26,7 @@ from .thumbs import SIZES, thumb_rel
 
 KEEP = ["key", "pid", "venue", "year", "title", "authors", "caption", "image",
         "page_url", "pdf_url", "width", "height"]
-DETAIL_KEYS = ("score_reasons", "caption", "description", "description_zh", "design_takeaways", "design_takeaways_zh")
+DETAIL_KEYS = ("score_reasons", "caption", "description", "description_zh", "design_takeaways", "design_takeaways_zh", "tldr", "tldr_zh")
 TAG_KEEP = ["figure_role", "secondary_role", "layout", "visual_elements", "background",
             "shows_efficiency_number", "description", "design_takeaways"]
 
@@ -268,6 +268,7 @@ def load_rows() -> list[dict]:
     zh = load_zh()
     from . import score
     scores = {(x["key"], x["pid"]): x for x in read_jsonl(score.SCORES) if x.get("score_version") == score.SCORE_VERSION}
+    summ = {(x["key"], x["pid"]): x for x in read_jsonl(META / "summaries.jsonl")}
     cites = json.loads((META / "cites.json").read_text()) if (META / "cites.json").exists() else {}
     rows = []
     for r in read_jsonl(FIGURES_INDEX):
@@ -282,6 +283,10 @@ def load_rows() -> list[dict]:
             z = zh.get((r["key"], r["pid"]))  # 中文译文：只用和当前英文原文对应的那份
             if z and z.get("src") == src_hash(t.get("description"), t.get("design_takeaways") or []):
                 row["description_zh"], row["design_takeaways_zh"] = z["description_zh"], z["design_takeaways_zh"]
+        sm = summ.get((r["key"], r["pid"]))  # 三句话读懂：问题 / 方法 / 结果
+        if sm:
+            row["tldr"] = [sm["problem"], sm["idea"], sm["result"]]
+            row["tldr_zh"] = [sm["problem_zh"], sm["idea_zh"], sm["result_zh"]]
         sc = scores.get((r["key"], r["pid"]))
         rec = score.recommend(t, sc)
         if rec is not None:

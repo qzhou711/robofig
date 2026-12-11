@@ -60,6 +60,7 @@ robofig/
 │   ├── score.py            #    六维设计评分      -> data/meta/scores.jsonl
 │   ├── translate.py        #    描述与设计要点翻成中文 -> data/meta/tags_zh.jsonl
 │   ├── cites.py            #    引用数（OpenAlex） -> data/meta/cites.json
+│   ├── summary.py          #    三句话读懂论文（问题 / 方法 / 结果，中英）-> summaries.jsonl
 │   ├── export.py           #    导出公开元数据数据集（不含图片）-> data/export/
 │   ├── picks.py            #    每周精选（AI 初选 → 管理员审核） -> data/picks/
 │   ├── sitedb.py           #    访客记录、投票、IP 地区 -> data/meta/site.db

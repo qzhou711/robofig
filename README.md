@@ -69,6 +69,7 @@ venues.yaml ─► collect ─► download ─► extract ─► thumbs ──�
 | Design score | `robofig/score.py` (rubric, weights calibrated on human pairwise picks) | `data/meta/scores.jsonl` |
 | Chinese text | `robofig/translate.py` | `data/meta/tags_zh.jsonl` |
 | Citations | `robofig/cites.py` (OpenAlex: DOI batches, then title search) | `data/meta/cites.json` |
+| Paper in 3 sentences (problem / idea / result, EN + ZH) | `robofig/summary.py` (Qwen on the 3090, from abstract + intro) | `data/meta/summaries.jsonl` |
 | Metadata export | `robofig/export.py` (no images; see [docs/dataset.md](docs/dataset.md)) | `data/export/` |
 | Weekly picks | `robofig/picks.py` (AI shortlist → admin review at `/admin/picks`) | `data/picks/` |
 | Gallery | `robofig/gallery.py` + `robofig/templates/` | `site/index.html`, `about.html`, `picks.html` |

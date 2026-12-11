@@ -67,8 +67,9 @@ if gpu_up; then
   step tag;       $PY -m robofig tag --url $GPU --model qwen4-35b-a3b || echo "!! tag failed"
   step score;     $PY -m robofig score --url $GPU || echo "!! score failed"
   step translate; $PY -m robofig translate --url $GPU || echo "!! translate failed"
+  step summary;   $PY -m robofig summary --url $GPU || echo "!! summary failed"
 else
-  echo "   3090 offline: skip tag / score / translate"
+  echo "   3090 offline: skip tag / score / translate / summary"
 fi
 
 step gallery

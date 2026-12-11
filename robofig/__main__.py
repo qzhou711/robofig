@@ -18,7 +18,7 @@ def main() -> None:
         from . import picks
         return picks.run(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="robofig")
-    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "score", "cites", "export", "all"])
+    ap.add_argument("step", choices=["collect", "download", "extract", "thumbs", "gallery", "qa", "tag", "topics", "translate", "rerole", "score", "cites", "export", "summary", "all"])
     ap.add_argument("--keys", nargs="*", help="只处理这些会议（config/venues.yaml 的 key）")
     ap.add_argument("--limit", type=int, help="每个会议只处理前 N 篇（调试用）")
     ap.add_argument("--force", action="store_true", help="extract 时忽略缓存重新抽取")
@@ -53,6 +53,9 @@ def main() -> None:
         from pathlib import Path
         from . import translate
         translate.run(Path(a.out) if a.out else translate.META / "tags.jsonl", a.limit, a.url or None)
+    if a.step == "summary":
+        from . import summary
+        summary.run(a.limit, a.url or None)
     if a.step == "rerole":
         from pathlib import Path
         from .common import META, llm_base
