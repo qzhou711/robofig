@@ -16,8 +16,8 @@ label.chk{display:flex;gap:4px;align-items:center;color:var(--ink);white-space:n
 button{font:inherit;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
 .links{margin-left:auto;display:flex;gap:10px;align-items:center}.links a{color:var(--acc);text-decoration:none}
 .count{color:var(--muted)}
-main{column-width:340px;column-gap:16px;padding:16px 20px}
-.card{break-inside:avoid;margin:0 0 16px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:zoom-in}
+main{display:flex;gap:16px;align-items:flex-start;padding:16px 20px}.col{flex:1 1 0;min-width:0}
+.card{margin:0 0 16px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:zoom-in}
 .card img{display:block;width:100%;height:auto;background:#fff}
 .meta{padding:8px 10px;border-top:1px solid var(--line)}
 .t{font-weight:600;font-size:13px}.v{color:var(--muted);font-size:12px}
@@ -97,12 +97,12 @@ input[type=search]{width:auto;flex:1 1 100%;order:5;font-size:16px}
 #filt{display:inline-block}
 header .row:nth-child(2){display:none}header.open .row:nth-child(2){display:flex}
 .row select{flex:1 1 30%;max-width:none;min-width:0;font-size:15px}
-main{column-width:auto;column-count:1;padding:10px}
+main{padding:10px;gap:10px}
 .card{margin-bottom:10px}.card img{max-height:none}
 #lb{padding:8px}#lb .cap{margin:10px 4px;font-size:14px}
 footer{padding:8px 10px 24px}
 }
-@media (min-width:460px) and (max-width:700px){main{column-count:2;column-gap:10px}}
+
 .gh{display:inline-flex;align-items:center;color:var(--ink)!important;opacity:.8}.gh:hover{opacity:1}
 </style></head><body>
 <div id="intro" hidden><span id="introtxt"></span> <a href="about.html" data-i18n="more"></a><button class="x2" aria-label="close">✕</button></div>
@@ -238,15 +238,22 @@ function render(){
   else if($('fav').checked){bar.innerHTML=`<b>★ ${T('fav_mine')}</b><span>${FAVS.size} ${T('count')}</span>${FAVS.size?'':`<span style="color:var(--muted)">${T('fav_none')}</span>`}<span class="sp"></span>${FAVS.size?`<button class="pri" data-a="fshare">${T('fav_share')}</button><button data-a="fclear">${T('fav_clear')}</button>`:''}`;bar.classList.add('on')}
   else bar.classList.remove('on');
   SHOWN=rows; NSHOWN=0;
-  $('grid').innerHTML=rows.length?'':`<div class="empty">${T('empty')}<br><button class="clear">${T('clear')}</button></div>`;
+  if(rows.length) setupCols(); else {COLS=[];$('grid').innerHTML=`<div class="empty">${T('empty')}<br><button class="clear">${T('clear')}</button></div>`}
   more();
 }
 // 分批渲染：先放 PAGE 张，滚到底部附近再追加，图多时首屏不卡
 const PAGE=60; let SHOWN=[], NSHOWN=0;
 const cardHtml=d=>`<div class="card" data-f="${esc(fid(d))}"><div class="imgbox"><img class="ld" loading="lazy" src="../data/${esc(d.thumb||d.image)}"${d.srcset?` srcset="${esc(d.srcset)}" sizes="(max-width:760px) 100vw, 480px"`:''} width="${d.width}" height="${d.height}" alt=""></div><div class="meta mrow"><div><div class="t">${esc(d.title)}</div><div class="v">${esc(d.venue)} ${d.year}${d.cites!=null?` · ${T('cites')} ${d.cites}`:''}</div><div class="chips">${chips(d)}</div></div><div class="acts">${favBtn(d)}${voteBtn(d)}</div></div></div>`;
+// 瀑布流：按排序依次放进当前最矮的一列，保证从左到右、从上到下读就是排名顺序（CSS columns 会先排满第一列）
+let COLS=[], CARDS=[];
+const ncol=()=>innerWidth<460?1:innerWidth<=700?2:Math.max(1,Math.floor(($('grid').clientWidth-40+16)/(340+16)));
+function setupCols(){const g=$('grid');g.innerHTML='';CARDS=[];COLS=Array.from({length:ncol()},()=>{const c=document.createElement('div');c.className='col';g.appendChild(c);return c})}
+function place(el){let b=COLS[0];for(const c of COLS)if(c.offsetHeight<b.offsetHeight-1)b=c;b.appendChild(el)}
+addEventListener('resize',()=>{if(COLS.length&&ncol()!==COLS.length){const cs=CARDS;setupCols();CARDS=cs;cs.forEach(place)}});
 function more(){
-  if(NSHOWN>=SHOWN.length) return;
-  const g=$('grid'), n=NSHOWN+PAGE; g.insertAdjacentHTML('beforeend', SHOWN.slice(NSHOWN,n).map(cardHtml).join('')); NSHOWN=n;
+  if(NSHOWN>=SHOWN.length||!COLS.length) return;
+  const g=$('grid'), n=NSHOWN+PAGE, t=document.createElement('template');
+  t.innerHTML=SHOWN.slice(NSHOWN,n).map(cardHtml).join(''); [...t.content.children].forEach(el=>{CARDS.push(el);place(el)}); NSHOWN=n;
   g.querySelectorAll('img.ld').forEach(i=>{if(i.complete&&i.naturalWidth)i.classList.remove('ld')});
   requestAnimationFrame(()=>{if($('sentinel').getBoundingClientRect().top<innerHeight+1500)more()});  // 一批不够填满时继续
 }
