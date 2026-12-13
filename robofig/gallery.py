@@ -315,12 +315,14 @@ def run() -> None:
     det_bytes = json.dumps(details, ensure_ascii=False, separators=(",", ":")).encode()
     (SITE / "details.json").write_bytes(det_bytes)
     det_url = "details.json?v=" + hashlib.sha1(det_bytes).hexdigest()[:10]
+    from .similar import run as similar_run
+    sim_url = similar_run(rows) or ""
     data = json.dumps(lean, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     labels = json.dumps(LABELS, ensure_ascii=False)
     if OG_SRC.exists():
         shutil.copyfile(OG_SRC, SITE / "og.jpg")
     (SITE / "badge.svg").write_text(BADGE_SVG)
-    (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels, "__DETAILS__": det_url,
+    (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels, "__DETAILS__": det_url, "__SIMILAR__": sim_url,
                                                                          "__PICKS_LATEST__": _picks_latest()}))
     (SITE / "about.html").write_text(_fill(TEMPLATES / "about.html", cfg, _about_parts(rows, cfg)))
     issues_html, latest = _picks_parts(rows)

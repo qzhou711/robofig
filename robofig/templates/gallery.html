@@ -104,6 +104,11 @@ footer{padding:8px 10px 24px}
 }
 
 .gh{display:inline-flex;align-items:center;color:var(--ink)!important;opacity:.8}.gh:hover{opacity:1}
+.simbox{margin-top:14px;border-top:1px solid rgba(127,127,127,.25);padding-top:10px}.simbox>b{display:block;margin-bottom:8px}
+.simgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.simgrid .sim{display:block;text-decoration:none;color:inherit;font-size:12px;line-height:1.35}
+.simgrid img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;background:#fff;display:block;margin-bottom:4px}
+.simgrid span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.simgrid i{opacity:.6;font-style:normal}
 </style></head><body>
 <div id="intro" hidden><span id="introtxt"></span> <a href="about.html" data-i18n="more"></a><button class="x2" aria-label="close">✕</button></div>
 <header>
@@ -132,18 +137,18 @@ footer{padding:8px 10px 24px}
 <footer><span data-i18n="footer"></span> <a href="about.html" data-i18n="about"></a></footer>
 <div id="lb"></div><div id="toast"></div>
 <script>
-const DATA = __DATA__, LABELS = __LABELS__, DETAILS_URL = '__DETAILS__', PICKS_LATEST = '__PICKS_LATEST__';
+const DATA = __DATA__, LABELS = __LABELS__, DETAILS_URL = '__DETAILS__', SIMILAR_URL = '__SIMILAR__', PICKS_LATEST = '__PICKS_LATEST__';
 const I18N = {
  zh:{tagline:'机器人论文主图库',more:'了解更多 →',intro:'收录 <b>{n}</b> 张机器人与图形学顶会论文的 Figure 1（{v}），可按主题、版式、视觉元素筛选，看看好的主图是怎么画的。',empty:'没有符合条件的图',clear:'清除筛选',prev:'上一张',next:'下一张',search:'搜索标题 / 图注 / 作者 / 描述…',all_venues:'全部会议',all_topics:'全部主题',about:'关于',
   role:'图的作用',layout:'版式',elem:'视觉元素',bg:'底色',eff:'图中有效率数字',tagged:'只看已打标签',mine:'只看我投过的',
   sort_default:'设计推荐',sort_venue:'按会议',sort_cites:'引用最多',sort_cites_yr:'年均引用最多',cites:'被引',rec:'推荐分',sc_dims:['画面内容','信息清晰','视觉层次','制作质量','可读性','吸引力'],rec_note:'推荐分 = 真实图像种类 60% + 模型设计评分 40%（权重按人工校准）',sort_votes:'票数最多',reset:'重置',filters:'筛选',count:'张',picks:'每周精选',fav_btn:'★ 收藏',fav_add:'收藏（只保存在你的浏览器里）',fav_mine:'我的收藏',fav_none:'还没有收藏。点卡片上的 ☆ 收藏喜欢的图，之后在这里集中查看、分享给合作者。',fav_share:'复制分享链接',fav_shared:'收藏夹链接已复制，发给合作者就能看到同样的图',board:'别人分享的收藏夹',board_save:'全部加入我的收藏',board_saved:'已加入你的收藏',board_exit:'查看全部图',fav_clear:'清空收藏',fav_clear_q:'确定清空全部收藏吗？',eff_chip:'⚡ 效率数字',paper:'论文页',orig:'原图 PNG',
-  tldr:'三句话读懂',tldr_lab:['问题','方法','结果'],desc:'图的描述',takeaways:'设计要点',caption:'图注',copy:'复制链接',badge:'作者徽章',badge_title:'复制一段 Markdown 徽章，可放进论文项目主页或 GitHub README',badge_copied:'徽章 Markdown 已复制，粘贴到 README 即可',copied:'链接已复制',vote_title:'喜欢就投一票（再点取消）',
+  similar:'相似论文',tldr:'三句话读懂',tldr_lab:['问题','方法','结果'],desc:'图的描述',takeaways:'设计要点',caption:'图注',copy:'复制链接',badge:'作者徽章',badge_title:'复制一段 Markdown 徽章，可放进论文项目主页或 GitHub README',badge_copied:'徽章 Markdown 已复制，粘贴到 README 即可',copied:'链接已复制',vote_title:'喜欢就投一票（再点取消）',
   vote_fail:'投票失败，请稍后再试',limited_fig:'同一网络下这张图的票数已达上限',limited_day:'今天投票次数已达上限',too_many:'操作太快了，请稍后再试',
   footer:'图片版权归原论文作者 / 出版方，均附原文链接，仅供学术研究参考。作者如需移除请见「关于」。本站会记录访问 IP 与投票用于统计。'},
  en:{tagline:'Robotics paper teaser figures',more:'Learn more →',intro:'<b>{n}</b> Figure 1 teasers from top robotics &amp; graphics venues ({v}). Filter by topic, layout and visual elements to see what makes a first figure great.',empty:'No figures match these filters',clear:'Clear filters',prev:'Previous',next:'Next',search:'Search title / caption / authors / description…',all_venues:'All venues',all_topics:'All topics',about:'About',
   role:'Figure role',layout:'Layout',elem:'Visual element',bg:'Background',eff:'Shows efficiency numbers',tagged:'Tagged only',mine:'My votes',
   sort_default:'Design picks',sort_venue:'By venue',sort_cites:'Most cited',sort_cites_yr:'Most cited per year',cites:'Cited by',rec:'Score',sc_dims:['Visual substance','Clarity','Hierarchy','Craft','Readability','Appeal'],rec_note:'Score = kinds of real imagery 60% + model design rating 40% (weights calibrated against human picks)',sort_votes:'Most voted',reset:'Reset',filters:'Filters',count:'figures',picks:'Weekly picks',fav_btn:'★ Saved',fav_add:'Save (stored only in your browser)',fav_mine:'My collection',fav_none:'Nothing saved yet. Click ☆ on any card to save figures you like, then view them here or share them with co-authors.',fav_share:'Copy share link',fav_shared:'Collection link copied. Anyone with it sees the same figures',board:'Shared collection',board_save:'Save all to my collection',board_saved:'Added to your collection',board_exit:'Show all figures',fav_clear:'Clear',fav_clear_q:'Clear your whole collection?',eff_chip:'⚡ Efficiency numbers',paper:'Paper',orig:'Original PNG',
-  tldr:'Paper in 3 sentences',tldr_lab:['Problem','Idea','Result'],desc:'Figure description',takeaways:'Design takeaways',caption:'Caption',copy:'Copy link',badge:'Badge',badge_title:'Copy a “Featured on RoboFig” Markdown badge for your project page or README',badge_copied:'Badge Markdown copied: paste it into your README',copied:'Link copied',vote_title:'Vote for this figure (click again to undo)',
+  similar:'Similar papers',tldr:'Paper in 3 sentences',tldr_lab:['Problem','Idea','Result'],desc:'Figure description',takeaways:'Design takeaways',caption:'Caption',copy:'Copy link',badge:'Badge',badge_title:'Copy a “Featured on RoboFig” Markdown badge for your project page or README',badge_copied:'Badge Markdown copied: paste it into your README',copied:'Link copied',vote_title:'Vote for this figure (click again to undo)',
   vote_fail:'Vote failed, please try again later',limited_fig:'Vote limit reached for this figure on your network',limited_day:'Daily vote limit reached',too_many:'Too fast, please slow down',
   footer:'Figures © their original authors / publishers, each linked to its paper, shown for academic reference only. Authors may request removal (see About). This site logs visitor IPs and votes for statistics.'}};
 let LANG=localStorage.getItem('lang')||(()=>{const c=(document.cookie.match(/(?:^|; )rf_cc=([A-Z]{2})/)||[])[1];return c?(['CN','HK','MO','TW'].includes(c)?'zh':'en'):((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en')})();
@@ -278,9 +283,18 @@ function openFig(id){
   ${scoreBox(d)}
   ${desc?`<p><b>${T('desc')}:</b> ${esc(desc)}</p>`:''}
   ${tks?`<b>${T('takeaways')}:</b><ul>${tks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
-  ${d.caption?`<p><b>${T('caption')}:</b> ${esc(d.caption)}</p>`:''}</div>`;
+  ${d.caption?`<p><b>${T('caption')}:</b> ${esc(d.caption)}</p>`:''}
+  ${simHtml(id)}</div>`;
   $('lb').classList.add('on'); document.body.classList.add('lbopen'); $('lb').scrollTop=0; writeHash();
   [ROWS[pos+1],ROWS[pos-1]].forEach(n=>{const x=DATA[BY_ID[n]];if(x)new Image().src='../data/'+(x.big||x.image)});
+}
+// 相似论文：按标题、三句话和图注的语义相似度预先算好（site/similar.json），点缩略图直接打开
+let SIM=null;
+if(SIMILAR_URL)fetch(SIMILAR_URL).then(r=>r.json()).then(j=>{SIM=j;if(OPEN){const s=document.querySelector('#lb .simbox');if(s)s.outerHTML=simHtml(OPEN)}}).catch(()=>{});
+function simHtml(id){
+  const ns=((SIM||{})[id]||[]).map(n=>DATA[BY_ID[n]]).filter(Boolean);
+  if(!ns.length)return '<div class="simbox"></div>';
+  return `<div class="simbox"><b>${T('similar')}</b><div class="simgrid">${ns.map(x=>`<a href="#" class="sim" data-f="${esc(fid(x))}" title="${esc(x.title)}"><img loading="lazy" src="../data/${esc(x.thumb||x.image)}" alt=""><span>${esc(x.title)}</span><i>${esc(x.venue)} ${x.year}</i></a>`).join('')}</div></div>`;
 }
 function step(k){const i=ROWS.indexOf(OPEN)+k;if(OPEN&&i>=0&&i<ROWS.length)openFig(ROWS[i])}
 function closeFig(){$('lb').classList.remove('on'); document.body.classList.remove('lbopen');OPEN=null;writeHash()}
@@ -303,6 +317,7 @@ $('grid').onclick=e=>{const fv=e.target.closest('.fav');if(fv){toggleFav(fv.data
 $('lb').onclick=e=>{
   const fv=e.target.closest('.fav');if(fv){toggleFav(fv.dataset.f);return}
   if(e.target.closest('.nav')){step(e.target.closest('.prev')?-1:1);return}
+  {const s=e.target.closest('.sim');if(s){e.preventDefault();openFig(s.dataset.f);return}}
   if(e.target.closest('.badge')){const u=location.origin+'/site/?ref=badge#fig='+encodeURI(OPEN);navigator.clipboard.writeText(`[![Featured on RoboFig](${location.origin}/site/badge.svg)](${u})`).then(()=>toast(T('badge_copied')));return}
   if(e.target.closest('.copy')){navigator.clipboard.writeText(location.href).then(()=>toast(T('copied')));return}
   if(e.target.tagName!=='A'&&!e.target.closest('.vote'))closeFig();
