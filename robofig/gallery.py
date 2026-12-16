@@ -152,9 +152,10 @@ def _head(cfg: dict) -> str:
 # 作者徽章（详情页"作者徽章"按钮复制的 Markdown 引用它）：shields 风格，20px 高
 BADGE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="162" height="20" role="img" aria-label="Featured on RoboFig">
 <title>Featured on RoboFig</title>
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7bf0"/><stop offset=".55" stop-color="#a24bdf"/><stop offset="1" stop-color="#f2704a"/></linearGradient><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#e5383b"/><stop offset=".17" stop-color="#f3722c"/><stop offset=".33" stop-color="#d9a400"/><stop offset=".5" stop-color="#2a9d55"/><stop offset=".67" stop-color="#1f7ae0"/><stop offset=".83" stop-color="#6a4cdf"/><stop offset="1" stop-color="#c2378f"/></linearGradient>
+<linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
 <clipPath id="r"><rect width="162" height="20" rx="3"/></clipPath></defs>
-<g clip-path="url(#r)"><rect width="98" height="20" fill="#555"/><rect x="98" width="64" height="20" fill="url(#g)"/><rect width="162" height="20" fill="url(#s)"/></g>
+<g clip-path="url(#r)"><rect width="162" height="20" fill="url(#g)"/><rect width="98" height="20" fill="#000" fill-opacity=".28"/><rect width="162" height="20" fill="url(#s)"/></g>
 <g transform="translate(5 3)"><path d="M1.6 13.6h7.6l-1.1-2.1H2.7z" fill="#fff"/>
 <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
 <path d="M5.4 11.2V8.6L8 3.4l3.9 2.1" stroke-width="2"/>
@@ -162,7 +163,7 @@ BADGE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="162" height="20" r
 <circle cx="5.4" cy="8.6" r="1.6" fill="#fff"/><circle cx="8" cy="3.4" r="1.6" fill="#fff"/></g>
 <g fill="#fff" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" text-rendering="geometricPrecision">
 <text x="22" y="15" fill="#010101" fill-opacity=".3" textLength="70">Featured on</text><text x="22" y="14" textLength="70">Featured on</text>
-<text x="104" y="15" fill="#010101" fill-opacity=".3" textLength="50" font-weight="bold">RoboFig</text><text x="104" y="14" textLength="50" font-weight="bold">RoboFig</text></g></svg>
+<text x="104" y="15" fill="#010101" fill-opacity=".35" textLength="50" font-weight="bold">RoboFig</text><text x="104" y="14" textLength="50" font-weight="bold">RoboFig</text></g></svg>
 """
 
 def _fill(tmpl: Path, cfg: dict, extra: dict) -> str:
