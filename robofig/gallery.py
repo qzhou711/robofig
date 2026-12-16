@@ -150,18 +150,19 @@ def _head(cfg: dict) -> str:
 
 
 # 作者徽章（详情页"作者徽章"按钮复制的 Markdown 引用它）：shields 风格，20px 高
-BADGE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="164" height="20" role="img" aria-label="Featured on RoboFig">
+BADGE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="162" height="20" role="img" aria-label="Featured on RoboFig">
 <title>Featured on RoboFig</title>
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7bf0"/><stop offset=".55" stop-color="#a24bdf"/><stop offset="1" stop-color="#f2704a"/></linearGradient>
-<linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
-<clipPath id="r"><rect width="164" height="20" rx="3"/></clipPath></defs>
-<g clip-path="url(#r)"><rect width="100" height="20" fill="#555"/><rect x="100" width="64" height="20" fill="url(#g)"/><rect width="164" height="20" fill="url(#s)"/></g>
-<g transform="translate(5 3) scale(.21875)"><rect width="64" height="64" rx="14" fill="url(#g)"/>
-<g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 50h18M25 50V41L33 27L46 31M44 25.5l5 4.5-3 6"/></g>
-<circle cx="25" cy="41" r="3.6" fill="#fff"/><circle cx="33" cy="27" r="3.6" fill="#fff"/></g>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7bf0"/><stop offset=".55" stop-color="#a24bdf"/><stop offset="1" stop-color="#f2704a"/></linearGradient><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
+<clipPath id="r"><rect width="162" height="20" rx="3"/></clipPath></defs>
+<g clip-path="url(#r)"><rect width="98" height="20" fill="#555"/><rect x="98" width="64" height="20" fill="url(#g)"/><rect width="162" height="20" fill="url(#s)"/></g>
+<g transform="translate(5 3)"><path d="M1.6 13.6h7.6l-1.1-2.1H2.7z" fill="#fff"/>
+<g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5.4 11.2V8.6L8 3.4l3.9 2.1" stroke-width="2"/>
+<path d="M11.9 5.5v1.6M10.5 7.4h2.8M10.7 7.4v2.1M13.1 7.4v2.1" stroke-width="1.3"/></g>
+<circle cx="5.4" cy="8.6" r="1.6" fill="#fff"/><circle cx="8" cy="3.4" r="1.6" fill="#fff"/></g>
 <g fill="#fff" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11" text-rendering="geometricPrecision">
-<text x="24" y="15" fill="#010101" fill-opacity=".3" textLength="70">Featured on</text><text x="24" y="14" textLength="70">Featured on</text>
-<text x="107" y="15" fill="#010101" fill-opacity=".3" textLength="50" font-weight="bold">RoboFig</text><text x="107" y="14" textLength="50" font-weight="bold">RoboFig</text></g></svg>
+<text x="22" y="15" fill="#010101" fill-opacity=".3" textLength="70">Featured on</text><text x="22" y="14" textLength="70">Featured on</text>
+<text x="104" y="15" fill="#010101" fill-opacity=".3" textLength="50" font-weight="bold">RoboFig</text><text x="104" y="14" textLength="50" font-weight="bold">RoboFig</text></g></svg>
 """
 
 def _fill(tmpl: Path, cfg: dict, extra: dict) -> str:

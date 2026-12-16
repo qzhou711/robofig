@@ -1,6 +1,7 @@
 <p align="center"><a href="https://fig.leanrobo.com"><img src="docs/images/banner.jpg" alt="RoboFig — 机器人论文主图库" width="100%"></a></p>
 
 <p align="center">
+  <a href="https://fig.leanrobo.com/site/?ref=badge"><img src="https://fig.leanrobo.com/site/badge.svg" alt="Featured on RoboFig"></a>
   <a href="https://fig.leanrobo.com"><img src="https://img.shields.io/badge/live-fig.leanrobo.com-2f5bd3" alt="Live site"></a>
   <a href="https://github.com/qzhou711/robofig/stargazers"><img src="https://img.shields.io/github/stars/qzhou711/robofig?style=flat&logo=github&color=f5c518" alt="GitHub stars"></a>
   <img src="https://img.shields.io/badge/%E4%B8%BB%E5%9B%BE-4476-e8590c" alt="Figures">
