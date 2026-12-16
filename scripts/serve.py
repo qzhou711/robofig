@@ -158,8 +158,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         DAILY_USE[key] += 1
         return False
 
-    def end_headers(self):  # 不让搜索引擎收录、不让别的网站嵌入；图片可缓存
-        self.send_header("X-Robots-Tag", "noindex, nofollow, noimageindex")
+    def end_headers(self):  # 网页可被搜索引擎收录（图片除外）；其余一律不收录；不让别的网站嵌入；图片可缓存
+        p = self.path.split("?")[0]
+        page = p in ("/", "/site", "/site/") or (p.startswith("/site/") and p.endswith(".html") and not p.startswith("/site/qa/"))
+        self.send_header("X-Robots-Tag", "noimageindex" if page else "noindex, nofollow, noimageindex")
         self.send_header("X-Frame-Options", "DENY")
         if self.path.startswith(("/data/figures/", "/data/thumbs/")):
             self.send_header("Cache-Control", f"public, max-age={IMG_MAX_AGE}")
