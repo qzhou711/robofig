@@ -1,5 +1,16 @@
 <p align="center"><a href="https://fig.leanrobo.com"><img src="docs/images/banner.jpg" alt="RoboFig — 机器人论文主图库" width="100%"></a></p>
 
+<p align="center">
+  <a href="https://fig.leanrobo.com"><img src="https://img.shields.io/badge/live-fig.leanrobo.com-2f5bd3" alt="Live site"></a>
+  <a href="https://github.com/qzhou711/robofig/stargazers"><img src="https://img.shields.io/github/stars/qzhou711/robofig?style=flat&logo=github&color=f5c518" alt="GitHub stars"></a>
+  <img src="https://img.shields.io/badge/%E4%B8%BB%E5%9B%BE-4476-e8590c" alt="Figures">
+  <a href="docs/dataset.md"><img src="https://img.shields.io/badge/%E6%95%B0%E6%8D%AE%E9%9B%86-CC%20BY%204.0-0a7d8c" alt="Dataset CC BY 4.0"></a>
+  <img src="https://img.shields.io/badge/LLM-Qwen4--35B--A3B%20(local)-7b3fe4" alt="Local LLM">
+  <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python">
+  <a href="https://github.com/qzhou711/robofig/commits"><img src="https://img.shields.io/github/last-commit/qzhou711/robofig?color=555" alt="Last commit"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b9348" alt="MIT"></a>
+</p>
+
 # RoboFig · 机器人论文主图库
 
 **在线浏览：https://fig.leanrobo.com** · [English](README.md)
