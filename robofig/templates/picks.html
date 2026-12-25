@@ -6,37 +6,85 @@
 <title>__NAME__ · Weekly Picks</title>
 __HEAD__
 <style>
-body{margin:0;font:15px/1.65 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;background:#f6f6f4;color:#1c1c1c}
-.wrap{max-width:1180px;margin:0 auto;padding:20px 20px 56px}
-nav{display:flex;gap:14px;align-items:center;margin-bottom:8px}nav a{color:#2f5bd3;text-decoration:none}
-nav button{font:inherit;padding:3px 10px;border:1px solid #e3e3de;border-radius:8px;background:#fff;cursor:pointer;margin-left:auto}
-.gh{display:inline-flex;align-items:center;gap:5px}.gh svg{color:#1c1c1c}
-html[lang=zh] .en, html[lang=en] .zh{display:none}
-.hero{margin:10px 0 26px;padding:26px 28px;border-radius:16px;background:linear-gradient(100deg,#eaf1ff,#f3ecfd 55%,#fdeee6)}
-.hero h1{margin:0;font-size:30px;letter-spacing:-.01em}.hero h1 b{background:linear-gradient(90deg,#2f7bf0,#a24bdf 55%,#f2704a);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p{margin:6px 0 0;color:#4a4a5a}
-.issue{margin:0 0 40px}.issue h2{font-size:20px;margin:0 0 2px}.issue .when{color:#777;font-size:13px}
-.issue .intro{margin:8px 0 14px;color:#444;max-width:820px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
-.pick{background:#fff;border:1px solid #e3e3de;border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s}
-@media (hover:hover){.pick:hover{transform:translateY(-3px);box-shadow:0 12px 26px -10px rgba(30,30,60,.25)}}
-.pick .im{background:#fff;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #eee;padding:8px}
+/* 和图库同一套样式：功能层（顶栏按钮）用玻璃，内容层（正文、卡片）用实底。
+   字体放在本站：标题、论文题目用衬线 Roboto Serif，中文标题用思源宋体（只含标题用到的字）；正文英文 Inter，中文用系统字体。 */
+@font-face{font-family:"LR Serif";src:url(fonts/roboto-serif.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:"LR Serif SC";src:url(fonts/noto-serif-sc-head.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"LR Sans";src:url(fonts/inter.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{--sans:"LR Sans",-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --serif:"LR Serif","LR Serif SC","Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong",serif;
+  --bg:#f6f6f4;--card:#fff;--ink:#1d1d1f;--muted:#6e6e73;--line:rgba(0,0,0,.08);--acc:#2f5bd3;--fill:rgba(118,118,128,.12);--m:20px;
+  --glass:rgba(255,255,255,.62);--glass-blur:saturate(180%) blur(22px);
+  --glass-sh:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(255,255,255,.6),0 0 0 .5px rgba(0,0,0,.07),0 6px 24px -6px rgba(0,0,0,.12);
+  --card-sh:0 1px 2px rgba(0,0,0,.04),0 6px 20px -10px rgba(0,0,0,.14)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.7 var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+html[lang=zh] .en,html[lang=en] .zh{display:none!important}
+.seg,header .star,#lang{background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:var(--glass-sh);border:0}
+header.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px var(--m);isolation:isolate}
+header.top::before{content:"";position:absolute;inset:0 0 -16px;z-index:-1;pointer-events:none;background:rgba(246,246,244,.92);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:inherit;margin-right:auto;min-width:0}
+.mark{width:30px;height:30px;flex:none;display:block;border-radius:8px;box-shadow:0 1px 3px rgba(80,60,160,.25)}.mark svg{width:100%;height:100%;display:block}
+.bt{display:flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0}
+.wm{font:700 19px/1.25 var(--serif);letter-spacing:-.01em;background:linear-gradient(90deg,#2f7bf0,#a24bdf 55%,#f2704a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bt small{font-size:13px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.links{display:flex;gap:8px;align-items:center}
+.seg{display:inline-flex;align-items:center;height:36px;padding:3px;border-radius:999px;gap:2px}
+.seg>a{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border-radius:999px;color:var(--ink);text-decoration:none;font-size:13px;font-weight:500;white-space:nowrap;transition:background-color .15s}
+.seg>a:hover{background:var(--fill)}
+.seg>a[aria-current]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}  /* 当前页：分段控件里选中的那一格 */
+header .star{height:36px;padding:0 14px;border-radius:999px;font-size:13px}header .star:hover{background:rgba(255,255,255,.85)}header .star b{border-left-color:rgba(0,0,0,.12);color:var(--muted)}
+#lang{height:36px;min-width:44px;padding:0 13px;border-radius:999px;font:600 13px/1 var(--sans);color:var(--ink);cursor:pointer}
+#lang:hover{background:rgba(255,255,255,.85)}
+.seg>a:focus-visible,header .star:focus-visible,#lang:focus-visible{outline:none;box-shadow:var(--glass-sh),0 0 0 3px rgba(47,91,211,.3)}
+main{margin:0 auto;padding:6px var(--m) 56px}
+h1{font:700 30px/1.25 var(--serif);letter-spacing:-.01em;margin:18px 0 6px}
+h2{font:700 20px/1.35 var(--serif);margin:34px 0 8px}
+.lead{margin:0;color:var(--muted);font-size:16px}
+@media(max-width:899px){.bt small{display:none}}
+@media(max-width:700px){
+  :root{--m:12px}
+  header.top{flex-wrap:wrap;row-gap:8px}.links{display:contents}
+  .brand{order:0}header .star{order:1;padding:0 11px}header .star>span{display:none}#lang{order:2}
+  .seg{order:3;flex:1 1 100%}.seg>a{flex:1}
+  h1{font-size:24px}h2{font-size:18px}
+}
+@media (prefers-reduced-transparency:reduce){.seg,header .star,#lang{-webkit-backdrop-filter:none;backdrop-filter:none;background:#fff}
+  header.top::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg);-webkit-mask-image:none;mask-image:none}}
+@media (prefers-contrast:more){.seg,header .star,#lang{box-shadow:0 0 0 1px rgba(0,0,0,.45)}}
+
+main{max-width:1240px}
+.hero{margin:10px 0 28px;padding:28px 30px;border-radius:22px;background:linear-gradient(100deg,#eaf1ff,#f3ecfd 55%,#fdeee6)}
+.hero h1{margin:0;word-break:keep-all;text-wrap:balance}  /* 只在空格处换行，不把"长什么样"拆开 */.hero h1 b{font-weight:700;background:linear-gradient(90deg,#2f7bf0,#a24bdf 55%,#f2704a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:8px 0 0;color:#4a4a5a;max-width:46em}
+.issue{margin:0 0 44px}.issue h2{margin:0 0 2px}.issue .when{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.issue .intro{margin:8px 0 16px;color:#3a3a3c;max-width:46em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px}
+.pick{background:var(--card);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;box-shadow:var(--card-sh);transition:transform .2s,box-shadow .2s}
+@media (hover:hover){.pick:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(0,0,0,.05),0 16px 32px -14px rgba(0,0,0,.22)}}
+.pick .im{background:#fff;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);padding:8px}
 .pick img{max-width:100%;max-height:100%;object-fit:contain}
 .pick .tx{padding:12px 14px 14px}
-.chip{display:inline-block;background:#eaf0ff;color:#1f45ad;border-radius:10px;padding:0 8px;font-size:12px;font-weight:600}
-.pick .t{font-weight:650;font-size:14.5px;line-height:1.4;margin:6px 0 8px}
-.pick .c{border-left:3px solid #2f5bd3;padding-left:10px;color:#444;font-size:14px}
-.empty{color:#777;padding:40px 0}
-@media (max-width:600px){.wrap{padding:14px 12px 40px}.hero{padding:18px}.hero h1{font-size:24px}.grid{grid-template-columns:1fr}}
-</style></head><body><div class="wrap">
-<nav><a href="./">← <span class="zh">返回图库</span><span class="en">Back to gallery</span></a><a href="about.html"><span class="zh">关于</span><span class="en">About</span></a>__REPO_NAV__<button id="lang"></button></nav>
+.chip{display:inline-block;background:rgba(47,91,211,.1);color:#1f45ad;border-radius:999px;padding:0 9px;font-size:12px;font-weight:600;line-height:20px}
+.pick .t{font:600 15px/1.4 var(--serif);margin:7px 0 8px}
+.pick .c{border-left:3px solid var(--acc);padding-left:10px;color:#3a3a3c;font-size:14px}
+.empty{color:var(--muted);margin:0;padding:4px 0 24px}
+@media (max-width:700px){.hero{padding:20px 18px;border-radius:18px}.grid{grid-template-columns:1fr;gap:14px}}
+@media (prefers-reduced-motion:reduce){.pick{transition:none}}
+</style></head><body>
+<header class="top"><a class="brand" href="./"><span class="mark">__LOGO__</span><span class="bt"><span class="wm">__NAME__</span><small class="zh">机器人论文主图库</small><small class="en">Robotics teaser figures</small></span></a>
+<nav class="links"><span class="seg"><a href="./"><span class="zh">图库</span><span class="en">Gallery</span></a><a href="picks.html" aria-current="page"><span class="zh">每周精选</span><span class="en">Weekly picks</span></a><a href="about.html"><span class="zh">关于</span><span class="en">About</span></a></span>__REPO_NAV__<button id="lang" type="button"></button></nav></header>
+<main>
 <div class="hero">
 <h1><span class="zh"><b>每周精选</b> · 好的 Figure 1 长什么样</span><span class="en"><b>Weekly Picks</b> · What great Figure 1s look like</span></h1>
 <p class="zh">每周从图库里挑出几张值得学习的论文主图，并说说它们好在哪里。点击任意一张可查看大图和原论文。</p>
 <p class="en">Every week we pick a few teaser figures worth learning from and explain what makes them work. Click any figure for the full view and paper links.</p>
 </div>
 __ISSUES__
-</div>
+</main>
 <script>
 let LANG=localStorage.getItem('lang')||(()=>{const c=(document.cookie.match(/(?:^|; )rf_cc=([A-Z]{2})/)||[])[1];return c?(['CN','HK','MO','TW'].includes(c)?'zh':'en'):((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en')})();
 const btn=document.getElementById('lang');

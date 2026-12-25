@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html
 import hashlib
+import re
 import json
 import urllib.parse
 import shutil
@@ -95,6 +96,11 @@ def _add_thumbs(row: dict) -> None:
 
 
 TEMPLATES = Path(__file__).parent / "templates"
+# 字体放在本站（不连 Google Fonts，国内打开不卡）：标题、论文题目用 Roboto Serif，中文标题用思源宋体子集，正文英文 Inter。均为 OFL 授权
+FONTS = Path(__file__).parent / "static" / "fonts"
+CJK_HEAD = "noto-serif-sc-head.woff2"  # 只含标题里出现的中文字；字表在同名 .txt
+CJK_SRC = DATA / "fonts" / "NotoSerifSC-Bold.ttf"  # 完整字体，不进仓库；有它（且装了 fonttools、brotli）就按新标题补字
+_CJK = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]")
 
 
 GH_ICON = ('<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 '
@@ -304,6 +310,39 @@ def load_rows() -> list[dict]:
     return rows
 
 
+def _fonts(pages: dict[str, str]) -> dict[str, str]:
+    """把字体拷到 site/fonts/，地址加上内容哈希（换了字表浏览器不会用旧缓存）。
+    每周精选的期标题是生成的，可能有中文标题子集里没有的字：能补就重新取子集，补不了就提示（那几个字会用系统宋体显示）。"""
+    out = SITE / "fonts"
+    out.mkdir(parents=True, exist_ok=True)
+    for f in FONTS.iterdir():
+        if f.name != CJK_HEAD and (f.suffix == ".woff2" or f.name.startswith("OFL-")):
+            shutil.copyfile(f, out / f.name)
+    have = set((FONTS / (CJK_HEAD[:-6] + ".txt")).read_text(encoding="utf-8"))
+    heads = "".join(m for s in pages.values() for m in re.findall(r"<h[1-3][^>]*>(.*?)</h[1-3]>", s, re.S))
+    missing = set(_CJK.findall(heads)) - have
+    cjk = (FONTS / CJK_HEAD).read_bytes()
+    if missing:
+        try:
+            import io
+            from fontTools import subset
+            from fontTools.ttLib import TTFont
+            font = TTFont(CJK_SRC)
+            opt = subset.Options()
+            opt.flavor, opt.name_IDs, opt.layout_features = "woff2", ["*"], ["kern", "locl", "ccmp"]
+            sub = subset.Subsetter(opt)
+            sub.populate(text="".join(sorted(have | missing)))
+            sub.subset(font)
+            buf = io.BytesIO()
+            font.save(buf)
+            cjk = buf.getvalue()
+        except Exception as e:  # noqa: BLE001  没有完整字体或 fonttools：照旧发布，只缺几个字的衬线
+            print(f"[gallery] serif CJK subset lacks {''.join(sorted(missing))} ({type(e).__name__}: {e})")
+    (out / CJK_HEAD).write_bytes(cjk)
+    ver = {f.name: hashlib.sha1(f.read_bytes()).hexdigest()[:8] for f in out.glob("*.woff2")}
+    return {k: re.sub(r'(fonts/([a-z0-9-]+\.woff2))(?=[)"\'])', lambda m: f"{m[1]}?v={ver.get(m[2], '0')}", s) for k, s in pages.items()}
+
+
 def run() -> None:
     rows = load_rows()
     SITE.mkdir(parents=True, exist_ok=True)
@@ -324,10 +363,14 @@ def run() -> None:
     if OG_SRC.exists():
         shutil.copyfile(OG_SRC, SITE / "og.jpg")
     (SITE / "badge.svg").write_text(BADGE_SVG)
-    (SITE / "index.html").write_text(_fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels, "__DETAILS__": det_url, "__SIMILAR__": sim_url,
-                                                                         "__PICKS_LATEST__": _picks_latest()}))
-    (SITE / "about.html").write_text(_fill(TEMPLATES / "about.html", cfg, _about_parts(rows, cfg)))
     issues_html, latest = _picks_parts(rows)
-    (SITE / "picks.html").write_text(_fill(TEMPLATES / "picks.html", cfg, {"__ISSUES__": issues_html, "__LATEST__": latest}))
+    pages = _fonts({
+        "index.html": _fill(TEMPLATES / "gallery.html", cfg, {"__DATA__": data, "__LABELS__": labels, "__DETAILS__": det_url, "__SIMILAR__": sim_url,
+                                                            "__PICKS_LATEST__": _picks_latest()}),
+        "about.html": _fill(TEMPLATES / "about.html", cfg, _about_parts(rows, cfg)),
+        "picks.html": _fill(TEMPLATES / "picks.html", cfg, {"__ISSUES__": issues_html, "__LATEST__": latest}),
+    })
+    for name, text in pages.items():
+        (SITE / name).write_text(text)
     print(f"[gallery] {len(rows)} figures ({sum(1 for x in rows if x.get('figure_role'))} tagged) "
           f"-> {SITE / 'index.html'}, about.html")

@@ -5,16 +5,22 @@
 <link rel="canonical" href="https://fig.leanrobo.com/site/">
 <title>__NAME__ · Robotics Paper Figure Gallery</title>
 __HEAD__
+<link rel="preload" href="fonts/roboto-serif.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:"LR Serif";src:url(fonts/roboto-serif.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:"LR Serif SC";src:url(fonts/noto-serif-sc-head.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"LR Sans";src:url(fonts/inter.woff2) format("woff2");font-weight:400 700;font-display:swap}
 /* 设计：内容层（卡片、图片）用实底；功能层（顶栏控件、侧栏、放大图的说明栏和按钮、提示）用玻璃，参考 Apple Liquid Glass。
    顶栏不铺实色背景，用"滚动边缘效果"：内容滚到顶栏下方时渐隐并虚化。圆角同心：外框圆角 = 内层圆角 + 内边距。 */
-:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1d1f;--muted:#6e6e73;--line:rgba(0,0,0,.08);--acc:#2f5bd3;--acc-bg:rgba(47,91,211,.1);
+:root{--sans:"LR Sans",-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --serif:"LR Serif","LR Serif SC","Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong",serif;
+  --bg:#f6f6f4;--card:#fff;--ink:#1d1d1f;--muted:#6e6e73;--line:rgba(0,0,0,.08);--acc:#2f5bd3;--acc-bg:rgba(47,91,211,.1);
   --chip:#f0f0f2;--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.08);
   --m:20px;--sw:264px;--gap:16px;
   --glass:rgba(255,255,255,.62);--glass-blur:saturate(180%) blur(22px);
   --glass-sh:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(255,255,255,.6),0 0 0 .5px rgba(0,0,0,.07),0 6px 24px -6px rgba(0,0,0,.12)}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue","Noto Sans CJK SC",sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+body{margin:0;font:14px/1.5 var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 a{color:var(--acc)}
 
 /* ---- 玻璃（功能层）---- */
@@ -30,8 +36,8 @@ h1{margin:0 8px 0 0;font-size:17px;line-height:1}
 .brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:inherit}
 .mark{width:30px;height:30px;flex:none;display:block;border-radius:8px;box-shadow:0 1px 3px rgba(80,60,160,.25)}.mark svg{width:100%;height:100%;display:block}
 .bt{display:flex;align-items:baseline;gap:8px;white-space:nowrap}  /* 站名和副标题同一条基线；整组和图标垂直居中 */
-.wm{font-size:18px;line-height:1.25;font-weight:800;letter-spacing:-.015em;background:linear-gradient(90deg,#2f7bf0,#a24bdf 55%,#f2704a);-webkit-background-clip:text;background-clip:text;color:transparent}
-h1 small{font-size:12.5px;font-weight:500;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wm{font:700 19px/1.25 var(--serif);letter-spacing:-.01em;background:linear-gradient(90deg,#2f7bf0,#a24bdf 55%,#f2704a);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{font-size:13px;font-weight:500;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis}
 h1,.brand,.bt{min-width:0}  /* 宽屏时站名栏固定为侧栏宽度：副标题放不下就截断，不压到搜索框 */
 input[type=search]{font:inherit;height:36px;width:300px;max-width:100%;padding:0 14px 0 34px;border-radius:999px;color:var(--ink);outline:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a8a8e' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:13px 50%}
@@ -83,9 +89,9 @@ main{display:flex;gap:var(--gap);align-items:flex-start;padding:12px var(--m) 16
 .card img.ld{opacity:0}
 @media (hover:hover){.card:hover{transform:translateY(-3px);box-shadow:0 0 0 .5px rgba(0,0,0,.07),0 16px 34px -12px rgba(0,0,0,.24)}.card:hover img{transform:scale(1.015)}}
 .meta{padding:10px 12px 12px;border-top:.5px solid rgba(0,0,0,.07)}
-.t{font-weight:600;font-size:13px;line-height:1.38;color:#2a2a2d}.v{color:var(--muted);font-size:12px;margin-top:3px}
+.t{font:600 13.5px/1.38 var(--serif);color:#2a2a2d}.v{color:var(--muted);font-size:12px;margin-top:3px}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
-.chip{background:var(--chip);color:#3a3a3c;border-radius:999px;padding:0 8px;font-size:11px;line-height:19px}
+.chip{background:var(--chip);color:#3a3a3c;border-radius:999px;padding:0 8px;font-size:12px;line-height:20px}
 .chip.eff{background:#fff1cc;color:#7a5200}
 .vrow{display:flex;align-items:center;gap:8px;margin-top:3px}.vrow .v{flex:1;min-width:0;margin:0}
 .acts{display:flex;gap:4px;align-items:center;flex:none}
@@ -111,7 +117,7 @@ body.lbopen{overflow:hidden}body.lbopen header,body.lbopen #side{visibility:hidd
 #lb .prev{left:14px}#lb .next{right:14px}#lb .nav:disabled{opacity:.25;cursor:default}
 #lb .cap{max-width:1000px;margin:16px auto;color:#f2f2f7;line-height:1.6}
 #lb .cap a{color:#a9c1ff}
-#lb .ttl{font-size:15.5px;font-weight:600;line-height:1.4}
+#lb .ttl{font:600 16px/1.4 var(--serif)}
 #lb .au{color:rgba(235,235,245,.72);font-size:13px;margin-top:4px}
 #lb .mt{color:rgba(235,235,245,.6);font-size:13px;margin-top:2px}
 #lb .pos{white-space:nowrap}

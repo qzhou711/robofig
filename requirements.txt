@@ -11,3 +11,5 @@ maxminddb==3.3.0
 pyarrow
 numpy==2.5.5
 fastembed==0.9.1  # similar papers (CPU embeddings)
+fonttools==4.69.1  # optional: add new heading characters to the Chinese serif subset at build time
+brotli==1.2.1      # optional: woff2 output for fonttools
